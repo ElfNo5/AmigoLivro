@@ -1,0 +1,50 @@
+# Visual de ficha de biblioteca. As cores daqui se repetem no topo do estilo.css:
+# mudou uma aqui, mude lá também.
+
+[server]
+enableStaticServing = true   # serve as fontes da pasta static/
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "type"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+backgroundColor = "#f3ecdc"
+secondaryBackgroundColor = "#e9dfca"
+textColor = "#211c17"
+primaryColor = "#a3221c"
+borderColor = "#5f5648"
+linkColor = "#211c17"
+linkUnderline = true
+font = "Courier Prime, Courier New, monospace"
+headingFont = "Special Elite, Courier Prime, Courier New, monospace"
+codeFont = "Courier Prime, Courier New, monospace"
+headingFontWeights = 400
+headingFontSizes = ["2.75rem", "1.6rem", "1.3rem"]
+baseFontSize = 17
+baseRadius = "none"
+buttonRadius = "none"
+showWidgetBorder = true
+paddingTop = "3rem"
+
+[[theme.fontFaces]]
+family = "Courier Prime"
+url = "app/static/courier-prime-latin-400-normal.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Courier Prime"
+url = "app/static/courier-prime-latin-700-normal.woff2"
+weight = 700
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Special Elite"
+url = "app/static/special-elite-latin-400-normal.woff2"
+weight = 400
+style = "normal"
