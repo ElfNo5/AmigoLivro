@@ -1,0 +1,250 @@
+/* Amigolivro: ficha de biblioteca. Papel creme, letra de máquina, carimbo vermelho.
+   O grosso do visual (cores, fontes, cantos retos) está em .streamlit/config.toml;
+   aqui fica só o que o tema do Streamlit não alcança. As cores abaixo repetem as
+   do config.toml: mudou uma lá, mude aqui. */
+
+:root {
+  --papel: #f3ecdc;
+  --papel-sombra: #e9dfca;
+  --ficha: #fbf7ec;
+  --tinta: #211c17;
+  --tinta-fraca: #5f5648;
+  --carimbo: #a3221c;
+  --pauta: #8fa8b4;
+  --maquina: "Courier Prime", "Courier New", monospace;
+  --titulo: "Special Elite", "Courier Prime", "Courier New", monospace;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+/* Texto secundário do Streamlit vem com 60% de opacidade, claro demais para o papel creme. */
+[data-testid="stCaptionContainer"] {
+  opacity: 1;
+}
+
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p {
+  color: var(--tinta-fraca);
+}
+
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+  color: var(--tinta-fraca);
+  opacity: 1;
+}
+
+/* Foco sempre visível e imediato, também nos links e no resumo da área dobrável. */
+.stApp a:focus-visible,
+.stApp button:focus-visible,
+.stApp summary:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+/* As etiquetas de gênero seguem os cantos retos do resto da ficha. */
+.stButtonGroup button {
+  border-radius: 0;
+}
+
+/* Botões só de texto (Sair, Trancar) ganham sublinhado para parecerem tocáveis. */
+[data-testid="stBaseButton-tertiary"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* A área dobrável vira uma linha de pauta em vez de uma caixa. */
+.stExpander details {
+  border: 0;
+  border-top: 1px solid var(--tinta-fraca);
+  border-bottom: 1px solid var(--tinta-fraca);
+}
+
+.chamada,
+.ola {
+  margin: 0;
+}
+
+/* --- um livro: capa pequena, título, autor e ano -------------------------- */
+
+.livro {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.4rem 0;
+}
+
+.livro p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.capa {
+  display: block;
+  width: 2.75rem;
+  height: 4rem;
+  object-fit: cover;
+  background: var(--papel-sombra);
+  border: 1px solid var(--tinta-fraca);
+}
+
+.livro-titulo {
+  display: block;
+  font-weight: 700;
+}
+
+.livro-titulo a {
+  color: var(--tinta);
+}
+
+.livro-titulo a:hover,
+.livro-titulo a:active {
+  color: var(--carimbo);
+}
+
+.livro-titulo a:active {
+  text-decoration-thickness: 2px;
+}
+
+.livro-detalhe {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--tinta-fraca);
+}
+
+/* --- a ficha de quem você tirou ------------------------------------------- */
+
+.ficha {
+  background: var(--ficha);
+  box-shadow: 0.3rem 0.3rem 0 var(--papel-sombra);
+  padding: 1.1rem 1.1rem 0.4rem;
+  font-family: var(--maquina);
+  color: var(--tinta);
+}
+
+.ficha-titulo {
+  margin: 0 0 0.3rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 3px double var(--carimbo);
+  font-family: var(--titulo);
+  font-size: 1.15rem;
+}
+
+.ficha dl {
+  margin: 0;
+  padding: 0;
+}
+
+/* No celular o rótulo fica em cima do valor; em tela larga, ao lado. */
+.ficha .linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--pauta);
+}
+
+@media (min-width: 40rem) {
+  .ficha .linha {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+  }
+}
+
+.ficha .linha:last-child {
+  border-bottom: 0;
+}
+
+.ficha dt {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--tinta-fraca);
+}
+
+.ficha dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.carimbo {
+  display: inline-block;
+  padding: 0.3rem 0.8rem 0.15rem;
+  border: 4px double var(--carimbo);
+  font-family: var(--titulo);
+  font-size: 1.6rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--carimbo);
+  opacity: 0.92;
+  margin: 0.4rem 0 0.3rem;
+  transform: rotate(-3deg);
+  transform-origin: left center;
+  animation: carimbar 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes carimbar {
+  from {
+    opacity: 0;
+    transform: rotate(-3deg) scale(1.7);
+  }
+  to {
+    opacity: 0.92;
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carimbo {
+    animation: none;
+  }
+}
+
+.recado {
+  white-space: pre-line;
+}
+
+.ideias {
+  border-top: 1px solid var(--pauta);
+}
+
+/* --- lista de quem já entrou, na área de quem organiza -------------------- */
+
+.inscritas {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--maquina);
+}
+
+.inscritas th,
+.inscritas td {
+  padding: 0.45rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--pauta);
+  text-align: left;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.inscritas th {
+  font-weight: 700;
+  padding-right: 0.75rem;
+}
+
+.inscritas td {
+  font-size: 0.9rem;
+  color: var(--tinta-fraca);
+}

@@ -1,0 +1,188 @@
+"""Busca de livros em duas bases públicas.
+
+- Open Library: sem chave; é a que funciona de saída.
+- Google Books: só com chave de API; quando há chave, é consultado primeiro,
+  e a Open Library vira o plano B se ele falhar ou não achar nada.
+
+As duas devolvem registros incompletos com frequência, então a leitura
+confere campo a campo e nunca presume que algo veio.
+"""
+import requests
+
+import regras
+
+OPEN_LIBRARY = "https://openlibrary.org/search.json"
+GOOGLE_BOOKS = "https://www.googleapis.com/books/v1/volumes"
+_CAMPOS_OPEN_LIBRARY = (
+    "key,title,author_name,first_publish_year,cover_i,"
+    "editions,editions.key,editions.title,editions.language,editions.cover_i"
+)
+_USER_AGENT = "Amigolivro/1.0 (amigo secreto de livros; uso pessoal)"
+_QUANTOS = 12
+
+# gênero (regras.GENEROS) -> (assunto na Open Library, assunto no Google Books)
+ASSUNTOS = {
+    "Romance": ("romance", "Romance"),
+    "Romance de época": ("historical romance", "Historical romance"),
+    "Fantasia": ("fantasy", "Fantasy"),
+    "Ficção científica": ("science fiction", "Science fiction"),
+    "Distopia": ("dystopias", "Dystopias"),
+    "Suspense e thriller": ("thriller", "Thrillers"),
+    "Mistério e policial": ("mystery", "Mystery"),
+    "Terror": ("horror", "Horror"),
+    "Clássicos": ("classic literature", "Classics"),
+    "Literatura brasileira": ("brazilian fiction", "Brazilian fiction"),
+    "Jovem adulto": ("young adult fiction", "Young Adult Fiction"),
+    "Ficção histórica": ("historical fiction", "Historical fiction"),
+    "Poesia": ("poetry", "Poetry"),
+    "Contos e crônicas": ("short stories", "Short stories"),
+    "Biografia e memórias": ("biography", "Biography & Autobiography"),
+    "História": ("history", "History"),
+    "Filosofia": ("philosophy", "Philosophy"),
+    "Autoajuda": ("self-help", "Self-Help"),
+    "HQ e graphic novel": ("graphic novels", "Comics & Graphic Novels"),
+    "Mangá": ("manga", "Manga"),
+    "Infantojuvenil": ("juvenile fiction", "Juvenile Fiction"),
+    "Não ficção": ("nonfiction", "Nonfiction"),
+}
+
+
+class ErroDeBusca(RuntimeError):
+    """Nenhuma base respondeu; a mensagem vai direto para a tela."""
+
+
+def buscar(consulta, chave_google=None, http=None):
+    """Livros que batem com um título ou autor digitado. `http` é só para os testes."""
+    consulta = " ".join((consulta or "").split())
+    if len(consulta) < 2:
+        return []
+    return _nas_bases(consulta, consulta, chave_google, http)
+
+
+def ideias(genero, chave_google=None, http=None):
+    """Sugestões de livros de um gênero, de preferência com edição em português."""
+    if genero not in ASSUNTOS:
+        raise ErroDeBusca("Não conheço esse gênero.")
+    na_open_library, no_google = ASSUNTOS[genero]
+    return _nas_bases(
+        f'subject:"{na_open_library}" language:por', f'subject:"{no_google}"', chave_google, http
+    )
+
+
+def _nas_bases(consulta_open_library, consulta_google, chave_google, http):
+    http = http or requests.get
+    if chave_google:
+        try:
+            achados = _no_google(consulta_google, chave_google, http)
+        except ErroDeBusca:
+            achados = []
+        if achados:
+            return achados
+    return _na_open_library(consulta_open_library, http)
+
+
+def _baixar(http, url, params, headers=None):
+    try:
+        resposta = http(url, params=params, headers=headers, timeout=8)
+        corpo = resposta.json() if resposta.status_code == 200 else None
+    except (requests.RequestException, ValueError):
+        corpo = None
+    if not isinstance(corpo, dict):
+        raise ErroDeBusca(
+            "A busca de livros não respondeu agora. Tente de novo em instantes ou digite o livro à mão."
+        )
+    return corpo
+
+
+def _na_open_library(consulta, http):
+    corpo = _baixar(
+        http,
+        OPEN_LIBRARY,
+        # lang=pt faz a base preferir a edição em português sem excluir as outras
+        {"q": consulta, "lang": "pt", "limit": _QUANTOS, "fields": _CAMPOS_OPEN_LIBRARY},
+        {"User-Agent": _USER_AGENT},
+    )
+    return _sem_repetidos(_da_open_library(doc) for doc in _lista(corpo.get("docs")))
+
+
+def _no_google(consulta, chave, http):
+    corpo = _baixar(
+        http,
+        GOOGLE_BOOKS,
+        {"q": consulta, "key": chave, "langRestrict": "pt", "printType": "books", "maxResults": _QUANTOS},
+    )
+    return _sem_repetidos(_do_google(item) for item in _lista(corpo.get("items")))
+
+
+def _da_open_library(doc):
+    if not isinstance(doc, dict):
+        return None
+    edicoes = doc.get("editions")
+    edicoes = _lista(edicoes.get("docs")) if isinstance(edicoes, dict) else []
+    edicao = edicoes[0] if edicoes and isinstance(edicoes[0], dict) else {}
+    titulo = _texto(edicao.get("title")) or _texto(doc.get("title"))
+    if not titulo:
+        return None
+    capa = edicao.get("cover_i") or doc.get("cover_i")
+    caminho = edicao.get("key") or doc.get("key")
+    ano = doc.get("first_publish_year")
+    return {
+        "titulo": titulo,
+        "autor": _autores(doc.get("author_name")),
+        "ano": ano if isinstance(ano, int) else None,
+        "capa": f"https://covers.openlibrary.org/b/id/{capa}-M.jpg" if isinstance(capa, int) and capa > 0 else None,
+        "link": f"https://openlibrary.org{caminho}" if isinstance(caminho, str) and caminho.startswith("/") else None,
+        "fonte": "openlibrary",
+    }
+
+
+def _do_google(item):
+    info = item.get("volumeInfo") if isinstance(item, dict) else None
+    if not isinstance(info, dict):
+        return None
+    titulo = _texto(info.get("title"))
+    if not titulo:
+        return None
+    imagens = info.get("imageLinks") if isinstance(info.get("imageLinks"), dict) else {}
+    data = info.get("publishedDate")
+    return {
+        "titulo": titulo,
+        "autor": _autores(info.get("authors")),
+        "ano": int(data[:4]) if isinstance(data, str) and len(data) >= 4 and data[:4].isdecimal() else None,
+        "capa": _https(imagens.get("thumbnail") or imagens.get("smallThumbnail")),
+        "link": _https(info.get("canonicalVolumeLink") or info.get("infoLink")),
+        "fonte": "google",
+    }
+
+
+def _lista(valor):
+    return valor if isinstance(valor, list) else []
+
+
+def _texto(valor):
+    return " ".join(valor.split()) if isinstance(valor, str) else ""
+
+
+def _autores(valor):
+    return ", ".join(nome for nome in map(_texto, _lista(valor)[:2]) if nome)
+
+
+def _https(url):
+    """O Google ainda devolve links http://; a tela só aceita https://."""
+    if not isinstance(url, str):
+        return None
+    if url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url if url.startswith("https://") else None
+
+
+def _sem_repetidos(livros):
+    vistos, unicos = set(), []
+    for livro in livros:
+        if livro is None:
+            continue
+        marca = (regras.chave(livro["titulo"]), regras.chave(livro["autor"]))
+        if marca not in vistos:
+            vistos.add(marca)
+            unicos.append(livro)
+    return unicos
