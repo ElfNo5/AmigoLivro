@@ -19,34 +19,47 @@ import secrets
 import time
 import unicodedata
 
-GENEROS = (
-    "Romance",
-    "Romance de época",
-    "Fantasia",
-    "Ficção científica",
-    "Distopia",
-    "Suspense e thriller",
-    "Mistério e policial",
-    "Terror",
-    "Clássicos",
-    "Literatura brasileira",
-    "Jovem adulto",
-    "Ficção histórica",
-    "Poesia",
-    "Contos e crônicas",
-    "Biografia e memórias",
-    "História",
-    "Filosofia",
-    "Autoajuda",
-    "HQ e graphic novel",
-    "Mangá",
-    "Infantojuvenil",
-    "Não ficção",
-)
+# Gêneros por grupo. Os 22 nomes da primeira versão continuam aqui, com a mesma
+# grafia, porque já estão gravados nos pedidos de quem se cadastrou antes.
+GRUPOS = {
+    "Romance": (
+        "Romance", "Romance contemporâneo", "Romance de época", "Comédia romântica", "Dark romance",
+        "Romantasia",
+    ),
+    "Fantasia e ficção científica": (
+        "Fantasia", "Alta fantasia", "Fantasia urbana", "Fantasia sombria", "Ficção científica", "Distopia",
+        "Cyberpunk", "Pós-apocalíptico", "Viagem no tempo",
+    ),
+    "Suspense, mistério e terror": (
+        "Suspense e thriller", "Suspense psicológico", "Mistério e policial", "Mistério aconchegante",
+        "True crime", "Terror", "Terror gótico", "Sobrenatural",
+    ),
+    "Literatura e clássicos": (
+        "Clássicos", "Clássicos brasileiros", "Literatura brasileira", "Literatura latino-americana",
+        "Literatura africana e afro-brasileira", "Literatura japonesa e coreana", "Ficção literária",
+        "Ficção histórica", "Realismo mágico", "Drama familiar",
+    ),
+    "Leves e jovens": (
+        "Jovem adulto", "New adult", "Infantojuvenil", "Ficção de conforto", "Humor",
+    ),
+    "Poesia, contos e teatro": (
+        "Poesia", "Contos e crônicas", "Teatro",
+    ),
+    "Quadrinhos": (
+        "HQ e graphic novel", "Mangá", "Manhwa e webtoon",
+    ),
+    "Vida real": (
+        "Não ficção", "Biografia e memórias", "História", "Filosofia", "Psicologia", "Ciência e divulgação",
+        "Autoajuda", "Negócios e finanças", "Ensaios", "Feminismo e sociedade", "Viagem", "Gastronomia",
+        "Espiritualidade", "Arte e design",
+    ),
+}
+GENEROS = tuple(genero for generos in GRUPOS.values() for genero in generos)
 MAX_LIVROS = 6
 MAX_RECADO = 280
 MAX_NOME = 30
 MIN_PARTICIPANTES = 3
+MAX_SESSOES = 5
 _ITERACOES = 100_000
 _FONTES = ("openlibrary", "google", "manual")
 
@@ -106,6 +119,7 @@ def cadastrar(estado, nome, pin):
         "generos": [],
         "livros": [],
         "recado": "",
+        "sessoes": [],
     }
     return quem
 
@@ -135,7 +149,42 @@ def definir_pin(estado, quem, pin):
 
 
 def redefinir_pin(estado, quem):
-    _participante(estado, quem)["pin"] = None
+    participante = _participante(estado, quem)
+    participante["pin"] = None
+    participante["sessoes"] = []  # quem estava lembrado em algum aparelho precisa entrar de novo
+
+
+# --- sessão lembrada pelo navegador -----------------------------------------
+# O navegador guarda um token; aqui fica só o resumo dele, como uma senha.
+
+def _resumo(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def abrir_sessao(estado, quem):
+    """Cria um token para este aparelho continuar dentro depois de recarregar ou reiniciar."""
+    participante = _participante(estado, quem)
+    token = secrets.token_urlsafe(24)
+    sessoes = participante.setdefault("sessoes", [])
+    sessoes.append(_resumo(token))
+    del sessoes[:-MAX_SESSOES]
+    return token
+
+
+def quem_e(estado, token):
+    if not isinstance(token, str) or not token:
+        return None
+    resumo = _resumo(token)
+    for quem, participante in estado["participantes"].items():
+        if any(hmac.compare_digest(resumo, guardado) for guardado in participante.get("sessoes", [])):
+            return quem
+    return None
+
+
+def fechar_sessao(estado, quem, token):
+    participante = _participante(estado, quem)
+    resumo = _resumo(token) if isinstance(token, str) else None
+    participante["sessoes"] = [s for s in participante.get("sessoes", []) if s != resumo]
 
 
 def remover_participante(estado, quem):
@@ -146,6 +195,12 @@ def remover_participante(estado, quem):
 
 
 # --- pedido -----------------------------------------------------------------
+
+def procurar_generos(texto):
+    """Gêneros cujo nome contém o texto, sem ligar para acento ou maiúscula."""
+    procurado = chave(texto or "")
+    return [genero for genero in GENEROS if procurado and procurado in chave(genero)]
+
 
 def salvar_pedido(estado, quem, generos, recado):
     participante = _participante(estado, quem)

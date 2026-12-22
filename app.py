@@ -16,10 +16,14 @@ import streamlit as st
 
 import dados
 import livros
+import navegador
+import quiz
 import regras
 
 AQUI = Path(__file__).parent
 ARQUIVO_LOCAL = "amigolivro_dados.json"
+ROTULO_DO_RECADO = "Recado para quem te tirar"
+ABAS = {"pedido": "Meu pedido", "quiz": "Quiz", "tirei": "Quem eu tirei"}
 
 
 # --- configuração e recursos compartilhados ---------------------------------
@@ -113,7 +117,7 @@ def html_da_ficha(pessoa):
     if not regras.pedido_preenchido(pessoa):
         linhas.append(("pedido", "Ainda em branco. Vale lembrar o grupo de preencher, sem entregar quem você tirou."))
     corpo = "".join(f'<div class="linha"><dt>{rotulo}</dt><dd>{valor}</dd></div>' for rotulo, valor in linhas)
-    return f'<section class="ficha"><p class="ficha-titulo">Ficha de empréstimo</p><dl>{corpo}</dl></section>'
+    return f'<section class="ficha"><dl>{corpo}</dl></section>'
 
 
 def html_das_inscritas(participantes):
@@ -128,6 +132,22 @@ def html_das_inscritas(participantes):
 
 
 # --- entrada ----------------------------------------------------------------
+
+def entrar_como(quem, antes=None):
+    """Abre a sessão de `quem` (depois de `antes`, se houver) e manda o navegador lembrar dela."""
+    def mudanca(estado):
+        if antes:
+            antes(estado)
+        return regras.abrir_sessao(estado, quem)
+
+    try:
+        token = banco().alterar(mudanca)
+    except (regras.ErroDeRegra, dados.ErroDeDados) as erro:
+        st.error(str(erro))
+        return
+    st.session_state.update(eu=quem, token=token, guardar=token)
+    st.rerun()
+
 
 def tela_de_entrada(estado):
     participantes = estado["participantes"]
@@ -155,9 +175,7 @@ def tela_de_entrada(estado):
         pin = st.text_input("Crie um PIN de 4 números", type="password", max_chars=4, key="novo_pin")
         st.caption("É o PIN que protege o seu resultado. Não use o do cartão.")
         if st.form_submit_button("Cadastrar", key="btn_cadastrar", type="primary"):
-            if gravar(lambda estado: regras.cadastrar(estado, nome, pin)):
-                st.session_state["eu"] = regras.chave(nome)
-                st.rerun()
+            entrar_como(regras.chave(nome or ""), antes=lambda estado: regras.cadastrar(estado, nome, pin))
 
 
 def formulario_de_pin(estado, quem):
@@ -166,8 +184,7 @@ def formulario_de_pin(estado, quem):
         if st.form_submit_button("Entrar", key="btn_entrar", type="primary"):
             errado = "PIN errado. Se esqueceu, peça para quem organiza zerar."
             if conferir_com_limite(quem, lambda: regras.conferir_pin(estado, quem, pin), errado):
-                st.session_state["eu"] = quem
-                st.rerun()
+                entrar_como(quem)
 
 
 def formulario_de_pin_novo(quem):
@@ -175,13 +192,12 @@ def formulario_de_pin_novo(quem):
     with st.form("form_pin_novo", border=False):
         pin = st.text_input("Novo PIN de 4 números", type="password", max_chars=4, key="pin_novo")
         if st.form_submit_button("Criar PIN e entrar", key="btn_definir_pin", type="primary"):
-            if gravar(lambda estado: regras.definir_pin(estado, quem, pin)):
-                st.session_state["eu"] = quem
-                st.rerun()
+            entrar_como(quem, antes=lambda estado: regras.definir_pin(estado, quem, pin))
 
 
-def sair():
-    for chave in ("eu", "revelado", "busca"):
+def esquecer_sessao():
+    """Tira a pessoa desta sessão do Streamlit (o navegador é avisado à parte, por `esquecer`)."""
+    for chave in ("eu", "token", "revelado", "busca", "pedido_recado", "rascunho_aplicado"):
         st.session_state.pop(chave, None)
 
 
@@ -194,18 +210,67 @@ def linha_de_livro(livro, rotulo, chave):
         return st.button(rotulo, key=chave, size="small")
 
 
+def salvar_generos(eu, generos):
+    return gravar(lambda estado: regras.salvar_pedido(estado, eu, generos, estado["participantes"][eu]["recado"]))
+
+
+def salvar_recado(eu, recado):
+    return gravar(lambda estado: regras.salvar_pedido(estado, eu, estado["participantes"][eu]["generos"], recado))
+
+
+def ao_mudar_generos(eu):
+    salvar_generos(eu, st.session_state["pedido_generos"])
+
+
+def trocar_parte_dos_generos(eu, parte, marcados):
+    """Dentro de `parte` (um grupo, ou o resultado de uma procura) ficam só os `marcados`; o resto não muda."""
+    ja_tinha = banco().ler()["participantes"][eu]["generos"]
+    salvar_generos(eu, [g for g in ja_tinha if g not in parte] + list(marcados))
+
+
+def ao_mudar_grupo(eu, indice):
+    trocar_parte_dos_generos(eu, list(regras.GRUPOS.values())[indice], st.session_state[f"grupo_{indice}"])
+
+
+def ao_mudar_achados(eu, achados):
+    trocar_parte_dos_generos(eu, achados, st.session_state["genero_achados"])
+
+
+def ao_mudar_recado(eu):
+    salvar_recado(eu, st.session_state["pedido_recado"])
+
+
 def tela_do_pedido(estado, eu):
     pessoa = estado["participantes"][eu]
+    st.caption("Tudo aqui é salvo na hora, sem botão. Pode fechar e voltar depois.")
 
-    with st.form("form_pedido", border=False):
-        generos = st.pills("Gêneros que você curte", regras.GENEROS, selection_mode="multi",
-                           default=pessoa["generos"], key="pedido_generos")
-        recado = st.text_area("Recado para quem te tirar", value=pessoa["recado"],
-                              max_chars=regras.MAX_RECADO, key="pedido_recado",
-                              placeholder="Ex.: já tenho Duna; prefiro edição de bolso")
-        if st.form_submit_button("Salvar gêneros e recado", key="btn_salvar_pedido", type="primary"):
-            if gravar(lambda estado: regras.salvar_pedido(estado, eu, generos or [], recado), "Pedido salvo."):
-                st.rerun()
+    # Os seletores de gênero sempre mostram o que está gravado: se uma gravação falhar, a tela não mente.
+    escolhidos = list(pessoa["generos"])
+    if escolhidos:
+        st.session_state["pedido_generos"] = escolhidos
+        st.pills("Seus gêneros (toque num deles para tirar)", escolhidos, selection_mode="multi",
+                 key="pedido_generos", on_change=ao_mudar_generos, args=(eu,))
+    procura = st.text_input("Procurar gênero", key="genero_busca", placeholder="Ex.: distopia, mangá, poesia")
+    achados = regras.procurar_generos(procura)
+    if achados:
+        st.session_state["genero_achados"] = [g for g in achados if g in escolhidos]
+        st.pills("Toque para marcar", achados, selection_mode="multi", key="genero_achados",
+                 on_change=ao_mudar_achados, args=(eu, achados))
+    elif procura.strip():
+        st.caption("Não achei um gênero com esse nome. A lista completa está logo abaixo.")
+    with st.expander("Ver todos os gêneros, por estilo"):
+        for indice, (grupo, do_grupo) in enumerate(regras.GRUPOS.items()):
+            st.session_state[f"grupo_{indice}"] = [g for g in do_grupo if g in escolhidos]
+            st.pills(grupo, do_grupo, selection_mode="multi", key=f"grupo_{indice}",
+                     on_change=ao_mudar_grupo, args=(eu, indice))
+    st.caption("Não sabe o que marcar? O Quiz sugere gêneros em seis perguntas.")
+
+    # O recado gravado vai em `value`, e não pelo session_state: é esse valor que o navegador usa
+    # quando monta o campo do zero. Vazio ali, o vazio voltava e era gravado por cima do recado.
+    # Depois da chegada o campo é de quem digita; mudar `value` não mexe no que está escrito.
+    st.text_area(ROTULO_DO_RECADO, value=pessoa["recado"], max_chars=regras.MAX_RECADO, key="pedido_recado",
+                 placeholder="Ex.: já tenho Duna; prefiro edição de bolso",
+                 on_change=ao_mudar_recado, args=(eu,))
 
     st.subheader("Livros que você quer ganhar")
     if not pessoa["livros"]:
@@ -243,6 +308,69 @@ def tela_do_pedido(estado, eu):
                 manual = {"titulo": titulo, "autor": autor}
                 if gravar(lambda estado: regras.adicionar_livro(estado, eu, manual), "Entrou na sua lista."):
                     st.rerun()
+
+
+# --- quiz -------------------------------------------------------------------
+# As respostas ficam no endereço da página (?quiz=0213), então recarregar não perde o ponto.
+
+def tela_do_quiz(estado, eu):
+    pessoa = estado["participantes"][eu]
+    respostas = quiz.respostas_do_texto(st.query_params.get("quiz"))
+    total = len(quiz.PERGUNTAS)
+
+    if len(respostas) < total:
+        numero = len(respostas)
+        pergunta = quiz.PERGUNTAS[numero]
+        if numero == 0:
+            st.write("Não sabe o que pedir? Seis perguntas rápidas e saem gêneros com a sua cara.")
+        st.progress(numero / total, text=f"Pergunta {numero + 1} de {total}")
+        # A chave alterna a cada pergunta para o estilo.css fazer a pergunta nova chegar deslizando.
+        with st.container(key="quiz_impar" if numero % 2 else "quiz_par"):
+            st.subheader(pergunta["pergunta"])
+            for indice, (texto, _, _) in enumerate(pergunta["opcoes"]):
+                if st.button(texto, key=f"quiz_{numero}_{indice}", width="stretch"):
+                    st.query_params["quiz"] = "".join(map(str, respostas + [indice]))
+                    st.rerun()
+        if numero and st.button("Voltar uma pergunta", key="quiz_voltar", type="tertiary"):
+            st.query_params["quiz"] = "".join(map(str, respostas[:-1]))
+            st.rerun()
+        return
+
+    saiu = quiz.resultado(respostas)
+    generos = "".join(f"<li>{escape(genero)}</li>" for genero in saiu["generos"])
+    st.html(
+        '<section class="ficha"><p class="ficha-titulo">Seu perfil de leitura</p><dl>'
+        f'<div class="linha"><dt>você é</dt><dd><span class="carimbo lilas">{escape(saiu["perfil"])}</span></dd></div>'
+        f'<div class="linha"><dt>porque</dt><dd>{escape(saiu["descricao"])}</dd></div>'
+        f'<div class="linha"><dt>combina com</dt><dd><ul class="sugeridos">{generos}</ul></dd></div>'
+        "</dl></section>"
+    )
+    faltam = [genero for genero in saiu["generos"] if genero not in pessoa["generos"]]
+    if not faltam:
+        st.caption("Esses gêneros já estão no seu pedido.")
+    elif st.button("Colocar esses gêneros no meu pedido", key="quiz_adotar", type="primary"):
+        if salvar_generos(eu, pessoa["generos"] + faltam):
+            st.session_state["aviso"] = "Gêneros no seu pedido."
+            st.rerun()
+
+    genero = st.pills("Ver livros de", saiu["generos"], key="quiz_ideias")
+    if genero:
+        try:
+            with st.spinner("Procurando ideias"):
+                sugestoes = ideias_de(genero)
+        except livros.ErroDeBusca as erro:
+            st.error(str(erro))
+            sugestoes = None
+        if sugestoes == []:
+            st.info("A base não trouxe ideias para esse gênero agora.")
+        for i, livro in enumerate(sugestoes or []):
+            if linha_de_livro(livro, "Quero", f"qadd_{i}"):
+                if gravar(lambda estado: regras.adicionar_livro(estado, eu, livro), "Entrou na sua lista."):
+                    st.rerun()
+
+    if st.button("Refazer o quiz", key="quiz_refazer", type="tertiary"):
+        del st.query_params["quiz"]
+        st.rerun()
 
 
 # --- quem eu tirei ----------------------------------------------------------
@@ -372,33 +500,64 @@ st.html(AQUI / "estilo.css")
 if "aviso" in st.session_state:
     st.toast(st.session_state.pop("aviso"))
 
-st.title("Amigolivro")
-try:
-    estado = banco().ler()
-except dados.ErroDeDados as erro:
-    st.error(str(erro))
-    st.stop()
-
-eu = st.session_state.get("eu")
-if eu not in estado["participantes"]:  # nunca entrou, ou foi removida por quem organiza
-    sair()
-    eu = None
-
-if eu is None:
-    tela_de_entrada(estado)
-else:
-    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-        st.html(f'<p class="ola">Olá, {escape(estado["participantes"][eu]["nome"])}.</p>', width="content")
-        if st.button("Sair", key="btn_sair", type="tertiary"):
-            sair()
-            st.rerun()
-    aba_pedido, aba_tirei = st.tabs(
-        ["Meu pedido", "Quem eu tirei"],
-        default="Quem eu tirei" if regras.sorteio_feito(estado) else None,
+pagina = st.container()
+with st.container():  # a memória do navegador não tem nada visível; fica no fim da página
+    token_do_navegador, rascunho = navegador.memoria(
+        guardar=st.session_state.pop("guardar", None),
+        esquecer=st.session_state.pop("esquecer", False),
+        eu=st.session_state.get("eu"),
+        rotulo_do_recado=ROTULO_DO_RECADO,
     )
-    with aba_pedido:
-        tela_do_pedido(estado, eu)
-    with aba_tirei:
-        tela_de_quem_eu_tirei(estado, eu)
 
-area_de_quem_organiza(estado)
+with pagina:
+    st.title("Amigolivro", anchor=False)
+    try:
+        estado = banco().ler()
+    except dados.ErroDeDados as erro:
+        st.error(str(erro))
+        st.stop()
+
+    eu = st.session_state.get("eu")
+    if eu is None and token_do_navegador:  # voltou depois de recarregar ou de o app reiniciar
+        eu = regras.quem_e(estado, token_do_navegador)
+        if eu:
+            st.session_state.update(eu=eu, token=token_do_navegador)
+    if eu not in estado["participantes"]:  # nunca entrou, ou foi removida por quem organiza
+        esquecer_sessao()
+        eu = None
+
+    # O recado digitado chega aqui um instante depois da última tecla, sem esperar a pessoa sair do campo.
+    if eu and isinstance(rascunho, dict) and rascunho.get("quem") == eu:
+        texto = str(rascunho.get("texto") or "")
+        if texto != st.session_state.get("rascunho_aplicado"):
+            st.session_state["rascunho_aplicado"] = texto
+            if texto.strip() != estado["participantes"][eu]["recado"] and salvar_recado(eu, texto):
+                estado = banco().ler()
+
+    if eu is None:
+        tela_de_entrada(estado)
+    else:
+        with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            st.html(f'<p class="ola">Olá, {escape(estado["participantes"][eu]["nome"])}.</p>', width="content")
+            if st.button("Sair", key="btn_sair", type="tertiary"):
+                token = st.session_state.get("token")
+                gravar(lambda estado: regras.fechar_sessao(estado, eu, token))
+                esquecer_sessao()
+                st.session_state["esquecer"] = True
+                st.rerun()
+
+        # A aba fica no endereço da página (?aba=quiz) para a pessoa voltar ao mesmo lugar. Ela vai em
+        # `default` pelo mesmo motivo do recado: é o que o navegador marca quando monta as abas do zero.
+        pedida = st.query_params.get("aba")
+        padrao = ABAS[pedida if pedida in ABAS else ("tirei" if regras.sorteio_feito(estado) else "pedido")]
+        aba = st.segmented_control("Onde você quer ir", list(ABAS.values()), default=padrao, key="aba", required=True,
+                                   label_visibility="collapsed", width="stretch") or padrao
+        st.query_params["aba"] = next(slug for slug, rotulo in ABAS.items() if rotulo == aba)
+        if aba == ABAS["pedido"]:
+            tela_do_pedido(estado, eu)
+        elif aba == ABAS["quiz"]:
+            tela_do_quiz(estado, eu)
+        else:
+            tela_de_quem_eu_tirei(estado, eu)
+
+    area_de_quem_organiza(estado)

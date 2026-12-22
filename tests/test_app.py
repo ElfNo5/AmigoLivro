@@ -8,7 +8,9 @@ import requests
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+import dados
 import livros
+import navegador
 import regras
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -58,12 +60,14 @@ def gravado():
     return json.loads(Path(ARQUIVO).read_text(encoding="utf-8"))
 
 
-def abrir(senha_admin=SENHA, **segredos):
+def abrir(senha_admin=SENHA, endereco=None, **segredos):
     at = AppTest.from_file(APP, default_timeout=30)
     if senha_admin:
         at.secrets["SENHA_ADMIN"] = senha_admin
     for nome, valor in segredos.items():
         at.secrets[nome] = valor
+    for nome, valor in (endereco or {}).items():  # o que vem depois do "?" no endereço da página
+        at.query_params[nome] = valor
     at.run()
     assert not at.exception, at.exception
     return at
@@ -89,8 +93,20 @@ def tem(lista, chave):
 
 
 def esta_dentro(at):
-    """Dentro do app a pessoa vê o próprio pedido; na entrada, não."""
-    return tem(at.pills, "pedido_generos")
+    """Dentro do app a pessoa vê as abas; na entrada, não."""
+    return tem(at.segmented_control, "aba")
+
+
+def navegador_que_lembra(monkeypatch, token=None, rascunho=None):
+    """Troca a memória do navegador por uma de mentira e devolve a lista do que o app pediu a ela."""
+    pedidos = []
+
+    def memoria(**pedido):
+        pedidos.append(pedido)
+        return token, rascunho
+
+    monkeypatch.setattr(navegador, "memoria", memoria)
+    return pedidos
 
 
 def ficha(at):
@@ -199,14 +215,74 @@ def test_salvar_pedido_grava_generos_e_recado():
     semear("Bia", "Duda", "Eva")
     at = entrar(abrir(), "Bia")
 
-    at.pills(key="pedido_generos").set_value(["Fantasia", "Terror"])
-    at.text_area(key="pedido_recado").input("já tenho Duna")
-    at.button(key="btn_salvar_pedido").click().run()
+    at.text_input(key="genero_busca").input("ficcao cient").run()  # sem acento, como no teclado do celular
+    at.pills(key="genero_achados").set_value(["Ficção científica"]).run()
+    at.text_input(key="genero_busca").input("terror").run()
+    at.pills(key="genero_achados").set_value(["Terror", "Terror gótico"]).run()
+    at.text_area(key="pedido_recado").input("já tenho Duna").run()
 
     assert not at.exception
     bia = gravado()["participantes"]["bia"]
-    assert bia["generos"] == ["Fantasia", "Terror"]
+    assert bia["generos"] == ["Ficção científica", "Terror", "Terror gótico"]
     assert bia["recado"] == "já tenho Duna"
+
+
+def test_tocar_num_genero_escolhido_tira_ele_do_pedido():
+    def pedido_da_bia(estado):
+        regras.salvar_pedido(estado, "bia", ["Poesia", "Terror", "Mangá"], "")
+
+    semear("Bia", "Duda", "Eva", preparar=pedido_da_bia)
+    at = entrar(abrir(), "Bia")
+
+    at.pills(key="pedido_generos").set_value(["Terror", "Mangá"]).run()
+
+    assert not at.exception
+    assert gravado()["participantes"]["bia"]["generos"] == ["Terror", "Mangá"]
+
+
+def test_procura_sem_resultado_avisa_e_nao_quebra():
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(), "Bia")
+
+    at.text_input(key="genero_busca").input("culinária marciana").run()
+
+    assert not at.exception
+    assert not tem(at.pills, "genero_achados")
+    assert any("Não achei um gênero" in legenda.value for legenda in at.caption)
+
+
+def test_genero_marcado_num_grupo_se_soma_aos_outros():
+    def pedido_da_bia(estado):
+        regras.salvar_pedido(estado, "bia", ["Poesia", "Terror"], "recado antigo")
+
+    semear("Bia", "Duda", "Eva", preparar=pedido_da_bia)
+    at = entrar(abrir(), "Bia")
+    grupo = list(regras.GRUPOS).index("Suspense, mistério e terror")
+    assert at.pills(key=f"grupo_{grupo}").value == ["Terror"]
+
+    at.pills(key=f"grupo_{grupo}").set_value(["True crime", "Terror gótico"]).run()
+
+    assert not at.exception
+    bia = gravado()["participantes"]["bia"]
+    assert sorted(bia["generos"]) == ["Poesia", "Terror gótico", "True crime"]
+    assert bia["recado"] == "recado antigo"
+    assert sorted(at.pills(key="pedido_generos").value) == ["Poesia", "Terror gótico", "True crime"]
+
+
+def test_falha_ao_gravar_genero_nao_deixa_a_tela_mentir(monkeypatch):
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(), "Bia")
+
+    def disco_cheio(self, texto):
+        raise dados.ErroDeDados("Não consegui gravar agora.")
+
+    monkeypatch.setattr(dados.Arquivo, "salvar", disco_cheio)
+    at.pills(key="grupo_1").set_value(["Fantasia"]).run()
+
+    assert not at.exception
+    assert [e.value for e in at.error] == ["Não consegui gravar agora."]
+    assert at.pills(key="grupo_1").value == []  # a tela volta a mostrar o que está gravado de verdade
+    assert not tem(at.pills, "pedido_generos")
 
 
 def test_pedido_salvo_volta_preenchido_na_proxima_visita():
@@ -388,8 +464,9 @@ def test_sorteio_e_revelacao():
 def test_antes_do_sorteio_quem_eu_tirei_so_avisa():
     semear("Bia", "Duda", "Eva")
 
-    at = entrar(abrir(), "Bia")
+    at = entrar(abrir(endereco={"aba": "tirei"}), "Bia")
 
+    assert "O sorteio ainda não aconteceu" in textos(at)
     assert not tem(at.button, "btn_revelar")
     assert ficha(at) is None
 
@@ -558,3 +635,171 @@ def test_gist_fora_do_ar_mostra_erro_em_vez_de_tela_quebrada(monkeypatch):
     assert not at.exception
     assert at.error
     assert not tem(at.text_input, "novo_nome")  # sem dados carregados, ninguém cadastra por cima
+
+
+# --- voltar de onde parou ---------------------------------------------------
+
+def test_entrar_manda_o_navegador_guardar_a_sessao(monkeypatch):
+    pedidos = navegador_que_lembra(monkeypatch)
+    semear("Bia", "Duda", "Eva")
+
+    entrar(abrir(), "Bia")
+
+    guardados = [pedido["guardar"] for pedido in pedidos if pedido["guardar"]]
+    assert len(guardados) == 1
+    assert regras.quem_e(gravado(), guardados[0]) == "bia"
+
+
+def test_quem_ja_entrou_neste_navegador_volta_sem_pin(monkeypatch):
+    tokens = []
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: tokens.append(regras.abrir_sessao(estado, "bia")))
+    navegador_que_lembra(monkeypatch, token=tokens[0])
+
+    at = abrir()
+
+    assert esta_dentro(at)
+    assert "Olá, Bia." in textos(at)
+
+
+def test_volta_na_mesma_aba_e_na_mesma_pergunta_do_quiz(monkeypatch):
+    tokens = []
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: tokens.append(regras.abrir_sessao(estado, "bia")))
+    navegador_que_lembra(monkeypatch, token=tokens[0])
+
+    at = abrir(endereco={"aba": "quiz", "quiz": "02"})
+
+    assert at.segmented_control(key="aba").value == "Quiz"
+    assert "Pergunta 3 de 6" in [barra.text for barra in at.get("progress")]
+    assert tem(at.button, "quiz_2_0")
+
+
+def test_token_que_nao_vale_mais_cai_na_entrada(monkeypatch):
+    semear("Bia", "Duda", "Eva")
+    navegador_que_lembra(monkeypatch, token="token-de-uma-sessao-que-foi-zerada")
+
+    at = abrir()
+
+    assert not at.exception
+    assert not esta_dentro(at)
+
+
+def test_sair_fecha_a_sessao_e_manda_o_navegador_esquecer(monkeypatch):
+    pedidos = navegador_que_lembra(monkeypatch)
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(), "Bia")
+    token = next(pedido["guardar"] for pedido in pedidos if pedido["guardar"])
+
+    at.button(key="btn_sair").click().run()
+
+    assert regras.quem_e(gravado(), token) is None
+    assert any(pedido["esquecer"] for pedido in pedidos)
+    assert not esta_dentro(at)
+
+
+def test_recado_digitado_e_gravado_sem_sair_do_campo(monkeypatch):
+    tokens = []
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: tokens.append(regras.abrir_sessao(estado, "bia")))
+    navegador_que_lembra(monkeypatch, token=tokens[0], rascunho={"quem": "bia", "texto": "ainda estou digitan"})
+
+    at = abrir()
+
+    assert not at.exception
+    assert gravado()["participantes"]["bia"]["recado"] == "ainda estou digitan"
+    assert at.text_area(key="pedido_recado").value == "ainda estou digitan"
+
+
+def test_rascunho_de_outra_pessoa_nao_entra_no_meu_recado(monkeypatch):
+    tokens = []
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: tokens.append(regras.abrir_sessao(estado, "bia")))
+    navegador_que_lembra(monkeypatch, token=tokens[0], rascunho={"quem": "duda", "texto": "recado da Duda"})
+
+    abrir()
+
+    participantes = gravado()["participantes"]
+    assert participantes["bia"]["recado"] == ""
+    assert participantes["duda"]["recado"] == ""
+
+
+# --- quiz -------------------------------------------------------------------
+
+def test_quiz_do_comeco_ao_fim_e_adota_os_generos(monkeypatch):
+    monkeypatch.setattr(livros, "ideias", lambda genero, chave_google=None: [TORTO_ARADO])
+
+    def pedido_da_bia(estado):
+        regras.salvar_pedido(estado, "bia", ["Poesia", "Romantasia"], "")
+
+    semear("Bia", "Duda", "Eva", preparar=pedido_da_bia)
+    at = entrar(abrir(endereco={"aba": "quiz"}), "Bia")
+
+    for numero in range(6):
+        at.button(key=f"quiz_{numero}_0").click().run()
+    assert not at.exception
+    assert at.query_params["quiz"] == "000000"
+    assert "Explora-mundos" in textos(at)
+
+    at.button(key="quiz_adotar").click().run()
+    assert gravado()["participantes"]["bia"]["generos"] == [
+        "Romance contemporâneo", "Comédia romântica", "Romantasia",
+        "Alta fantasia", "Fantasia urbana", "Viagem no tempo", "Poesia",
+    ]
+    assert not tem(at.button, "quiz_adotar")  # já está tudo no pedido
+
+    at.pills(key="quiz_ideias").set_value("Alta fantasia").run()
+    at.button(key="qadd_0").click().run()
+    assert gravado()["participantes"]["bia"]["livros"] == [TORTO_ARADO]
+
+
+def test_quiz_volta_uma_pergunta_e_recomeca():
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "012"}), "Bia")
+    assert tem(at.button, "quiz_3_0")
+
+    at.button(key="quiz_voltar").click().run()
+    assert at.query_params["quiz"] == "01"
+    assert tem(at.button, "quiz_2_0")
+
+
+def test_quiz_com_endereco_estranho_recomeca_sem_erro():
+    semear("Bia", "Duda", "Eva")
+
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "9zz<script>"}), "Bia")
+
+    assert not at.exception
+    assert tem(at.button, "quiz_0_0")
+
+
+def test_aba_sem_marca_volta_para_a_do_endereco_em_vez_de_quebrar(monkeypatch):
+    # No navegador, uma execução pedida no meio de outra pode deixar as abas sem nenhuma marcada.
+    navegador_que_lembra(monkeypatch)
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(), "Bia")
+    assert at.segmented_control(key="aba").value == "Meu pedido"
+
+    at.segmented_control(key="aba").set_value(None).run()
+
+    assert not at.exception, at.exception
+    assert tem(at.text_input, "genero_busca")  # continua em "Meu pedido"
+
+
+# Quando o navegador monta um campo do zero (uma execução interrompeu a outra), ele usa o valor
+# inicial que veio junto com o campo. Se esse valor fosse vazio, o vazio voltava para o servidor
+# e era gravado por cima do recado; nas abas, nenhuma ficava marcada.
+
+def test_o_campo_do_recado_ja_nasce_com_o_recado_gravado(monkeypatch):
+    navegador_que_lembra(monkeypatch)
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: regras.salvar_pedido(estado, "bia", [], "amo capa dura"))
+
+    at = entrar(abrir(), "Bia")
+
+    assert at.text_area(key="pedido_recado").proto.default == "amo capa dura"
+    assert at.text_area(key="pedido_recado").value == "amo capa dura"
+
+
+def test_as_abas_ja_nascem_com_a_do_endereco_marcada(monkeypatch):
+    tokens = []
+    semear("Bia", "Duda", "Eva", preparar=lambda estado: tokens.append(regras.abrir_sessao(estado, "bia")))
+    navegador_que_lembra(monkeypatch, token=tokens[0])
+
+    at = abrir(endereco={"aba": "quiz"})
+
+    assert list(at.segmented_control(key="aba").proto.default) == [1]  # 0 = Meu pedido, 1 = Quiz

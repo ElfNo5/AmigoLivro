@@ -426,3 +426,95 @@ def test_tentativas_acerto_zera_a_contagem():
     tentativas.errou("bia")
 
     assert tentativas.bloqueado("bia") == 0
+
+
+# --- gêneros em grupos ------------------------------------------------------
+
+GENEROS_DA_PRIMEIRA_VERSAO = [
+    "Romance", "Romance de época", "Fantasia", "Ficção científica", "Distopia", "Suspense e thriller",
+    "Mistério e policial", "Terror", "Clássicos", "Literatura brasileira", "Jovem adulto", "Ficção histórica",
+    "Poesia", "Contos e crônicas", "Biografia e memórias", "História", "Filosofia", "Autoajuda",
+    "HQ e graphic novel", "Mangá", "Infantojuvenil", "Não ficção",
+]
+
+
+def test_generos_ja_escolhidos_na_primeira_versao_continuam_validos(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+
+    regras.salvar_pedido(estado, "bia", GENEROS_DA_PRIMEIRA_VERSAO, "")
+
+    assert sorted(estado["participantes"]["bia"]["generos"]) == sorted(GENEROS_DA_PRIMEIRA_VERSAO)
+
+
+def test_cada_genero_esta_em_um_grupo_so():
+    de_todos_os_grupos = [genero for generos in regras.GRUPOS.values() for genero in generos]
+
+    assert len(de_todos_os_grupos) == len(set(de_todos_os_grupos))
+    assert list(regras.GENEROS) == de_todos_os_grupos
+
+
+def test_procurar_genero_ignora_acento_e_caixa():
+    assert regras.procurar_generos("ficcao cient") == ["Ficção científica"]
+    assert regras.procurar_generos("MANGA") == ["Mangá"]
+    assert "Dark romance" in regras.procurar_generos("romance")
+    assert regras.procurar_generos("xyzzy") == []
+    assert regras.procurar_generos("  ") == []
+
+
+# --- sessão lembrada pelo navegador -----------------------------------------
+
+def test_sessao_aberta_reconhece_a_pessoa_pelo_token(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+    regras.cadastrar(estado, "Duda", "1234")
+
+    token = regras.abrir_sessao(estado, "bia")
+
+    assert regras.quem_e(estado, token) == "bia"
+    assert token not in str(estado)  # o que fica gravado é só o resumo do token
+
+
+@pytest.mark.parametrize("token", ["", None, "chute", 123])
+def test_token_desconhecido_nao_e_ninguem(estado, token):
+    regras.cadastrar(estado, "Bia", "1234")
+    regras.abrir_sessao(estado, "bia")
+
+    assert regras.quem_e(estado, token) is None
+
+
+def test_fechar_sessao_so_derruba_aquele_aparelho(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+    celular = regras.abrir_sessao(estado, "bia")
+    computador = regras.abrir_sessao(estado, "bia")
+
+    regras.fechar_sessao(estado, "bia", celular)
+
+    assert regras.quem_e(estado, celular) is None
+    assert regras.quem_e(estado, computador) == "bia"
+
+
+def test_sexta_sessao_derruba_a_mais_antiga(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+    tokens = [regras.abrir_sessao(estado, "bia") for _ in range(6)]
+
+    assert regras.quem_e(estado, tokens[0]) is None
+    assert [regras.quem_e(estado, t) for t in tokens[1:]] == ["bia"] * 5
+
+
+def test_zerar_o_pin_derruba_as_sessoes(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+    token = regras.abrir_sessao(estado, "bia")
+
+    regras.redefinir_pin(estado, "bia")
+
+    assert regras.quem_e(estado, token) is None
+
+
+def test_cadastro_antigo_sem_sessoes_continua_funcionando(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+    del estado["participantes"]["bia"]["sessoes"]  # como os dados gravados antes desta versão
+
+    assert regras.quem_e(estado, "qualquer") is None
+    token = regras.abrir_sessao(estado, "bia")
+    assert regras.quem_e(estado, token) == "bia"
+    regras.redefinir_pin(estado, "bia")
+    assert regras.quem_e(estado, token) is None

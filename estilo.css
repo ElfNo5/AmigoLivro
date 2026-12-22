@@ -1,23 +1,42 @@
-/* Amigolivro: ficha de biblioteca. Papel creme, letra de máquina, carimbo vermelho.
-   O grosso do visual (cores, fontes, cantos retos) está em .streamlit/config.toml;
-   aqui fica só o que o tema do Streamlit não alcança. As cores abaixo repetem as
-   do config.toml: mudou uma lá, mude aqui. */
+/* Amigolivro: Docinho. Pastel, tudo redondo, letra Fredoka, toque macio.
+   O grosso do visual (cores, fonte, cantos) está em .streamlit/config.toml;
+   aqui fica o que o tema do Streamlit não alcança e todo o movimento.
+   As cores abaixo repetem as do config.toml: mudou uma lá, mude aqui. */
 
 :root {
-  --papel: #f3ecdc;
-  --papel-sombra: #e9dfca;
-  --ficha: #fbf7ec;
-  --tinta: #211c17;
-  --tinta-fraca: #5f5648;
-  --carimbo: #a3221c;
-  --pauta: #8fa8b4;
-  --maquina: "Courier Prime", "Courier New", monospace;
-  --titulo: "Special Elite", "Courier Prime", "Courier New", monospace;
+  --fundo: #fff3f0;
+  --nuvem: #fbe1e6;
+  --branco: #ffffff;
+  --texto: #4a3b47;
+  --texto-fraco: #755a6a;
+  --rosa: #b03560;
+  --rosa-claro: #f28ca8;
+  --vinho: #4b1528;
+  --lilas: #e9e1fb;
+  --uva: #3c3489;
+  --borda: #a9677c;
+  --letra: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --chega: cubic-bezier(0.16, 1, 0.3, 1);
+  --pulinho: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --coracao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21C5 15 1 11.5 1 6.8 1 3.6 3.5 1 6.6 1c2 0 3.9 1 5.4 3 1.5-2 3.4-3 5.4-3C20.5 1 23 3.6 23 6.8c0 4.7-4 8.2-11 14.2z'/%3E%3C/svg%3E");
 }
 
 html,
 body {
   overflow-x: clip;
+}
+
+/* Bolinhas bem claras no fundo, quase da cor do papel. */
+.stApp {
+  background-image: radial-gradient(var(--nuvem) 1.5px, transparent 2px);
+  background-size: 22px 22px;
+  caret-color: var(--rosa);
+  accent-color: var(--rosa);
+}
+
+.stApp ::selection {
+  background: var(--rosa-claro);
+  color: var(--vinho);
 }
 
 h1,
@@ -28,46 +47,151 @@ h3 {
   text-wrap: balance;
 }
 
-/* Texto secundário do Streamlit vem com 60% de opacidade, claro demais para o papel creme. */
+.stApp h1 {
+  color: var(--rosa);
+}
+
+.stApp h1 [data-heading-text]::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.46em;
+  margin-left: 0.22em;
+  background: var(--rosa-claro);
+  -webkit-mask: var(--coracao) center / contain no-repeat;
+  mask: var(--coracao) center / contain no-repeat;
+  transform: rotate(12deg);
+}
+
+/* Texto secundário do Streamlit vem com 60% de opacidade, claro demais para este fundo. */
 [data-testid="stCaptionContainer"] {
   opacity: 1;
 }
 
 [data-testid="stCaptionContainer"],
 [data-testid="stCaptionContainer"] p {
-  color: var(--tinta-fraca);
+  color: var(--texto-fraco);
 }
 
 .stTextInput input::placeholder,
 .stTextArea textarea::placeholder {
-  color: var(--tinta-fraca);
+  color: var(--texto-fraco);
   opacity: 1;
 }
 
-/* Foco sempre visível e imediato, também nos links e no resumo da área dobrável. */
+/* Foco sempre visível e imediato. */
 .stApp a:focus-visible,
 .stApp button:focus-visible,
 .stApp summary:focus-visible {
-  outline: 2px solid var(--tinta);
-  outline-offset: 2px;
+  outline: 2px solid var(--rosa);
+  outline-offset: 3px;
 }
 
-/* As etiquetas de gênero seguem os cantos retos do resto da ficha. */
-.stButtonGroup button {
-  border-radius: 0;
+/* --- toque: todo botão afunda um pouco e troca de cor sem tranco ------------ */
+
+.stApp button {
+  transition:
+    transform 140ms var(--chega),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
 }
 
-/* Botões só de texto (Sair, Trancar) ganham sublinhado para parecerem tocáveis. */
+.stApp button:active {
+  transform: scale(0.95);
+}
+
+[data-testid="stBaseButton-primary"],
+[data-testid="stBaseButton-primaryFormSubmit"] {
+  font-weight: 500;
+  box-shadow: 0 0.55rem 1rem -0.6rem color-mix(in srgb, var(--rosa) 75%, transparent);
+}
+
+/* Botões só de texto (Sair, Refazer o quiz) ganham sublinhado para parecerem tocáveis. */
 [data-testid="stBaseButton-tertiary"] {
+  color: var(--rosa);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-/* A área dobrável vira uma linha de pauta em vez de uma caixa. */
+/* --- etiquetas de gênero ---------------------------------------------------- */
+
+.stButtonGroup button[data-variant="pills"] {
+  border-radius: 999px;
+  border: 1.5px solid var(--rosa-claro);
+  background: var(--branco);
+  color: var(--texto);
+}
+
+.stButtonGroup button[data-variant="pills"][data-selected="true"] {
+  border-color: var(--rosa-claro);
+  background: var(--rosa-claro);
+  color: var(--vinho);
+}
+
+/* --- as três abas: uma trilha rosa com a aba atual em branco ---------------- */
+
+.stButtonGroup [role="radiogroup"]:has(button[data-variant="segmented_control"]) {
+  display: flex;
+  width: 100%;
+  gap: 0.15rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--nuvem);
+}
+
+.stButtonGroup button[data-variant="segmented_control"] {
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto);
+}
+
+.stButtonGroup button[data-variant="segmented_control"][data-selected="true"] {
+  background: var(--branco);
+  color: var(--rosa);
+  font-weight: 500;
+  box-shadow: 0 0.2rem 0.5rem -0.2rem color-mix(in srgb, var(--rosa) 45%, transparent);
+}
+
+/* Realce ao passar o mouse só onde existe mouse: no celular ele "gruda" depois do toque
+   e a opção seguinte pareceria já escolhida. */
+@media (hover: hover) {
+  .stButtonGroup button[data-variant="pills"]:not([data-selected="true"]):hover {
+    background: var(--nuvem);
+    color: var(--vinho);
+  }
+
+  .stButtonGroup button[data-variant="segmented_control"]:not([data-selected="true"]):hover {
+    background: color-mix(in srgb, var(--branco) 55%, transparent);
+  }
+
+  :is(.st-key-quiz_par, .st-key-quiz_impar) [data-testid="stBaseButton-secondary"]:hover {
+    background: var(--lilas);
+    border-color: var(--uva);
+    color: var(--uva);
+  }
+}
+
+/* --- área dobrável: uma nuvem, sem contorno --------------------------------- */
+
 .stExpander details {
   border: 0;
-  border-top: 1px solid var(--tinta-fraca);
-  border-bottom: 1px solid var(--tinta-fraca);
+  border-radius: 1.25rem;
+  background: var(--nuvem);
+}
+
+.stExpander details > summary,
+.stExpander details > summary:hover {
+  border: 0;
+  border-radius: 1.25rem;
+  background: transparent;
+}
+
+/* Aberta, a área não ganha risco entre o título e o conteúdo. */
+.stExpander [data-testid="stExpanderDetails"] {
+  border-top: 0;
 }
 
 .chamada,
@@ -75,13 +199,13 @@ h3 {
   margin: 0;
 }
 
-/* --- um livro: capa pequena, título, autor e ano -------------------------- */
+/* --- um livro: capa pequena, título, autor e ano ---------------------------- */
 
 .livro {
   display: grid;
   grid-template-columns: 2.75rem minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: start;
+  gap: 0.8rem;
+  align-items: center;
   padding: 0.4rem 0;
 }
 
@@ -96,50 +220,64 @@ h3 {
   width: 2.75rem;
   height: 4rem;
   object-fit: cover;
-  background: var(--papel-sombra);
-  border: 1px solid var(--tinta-fraca);
+  border-radius: 0.6rem;
+  background: var(--nuvem);
+  box-shadow: 0 0.3rem 0.6rem -0.3rem color-mix(in srgb, var(--vinho) 45%, transparent);
+}
+
+/* Livro sem capa: um coraçãozinho no lugar. */
+.sem-capa {
+  position: relative;
+  box-shadow: none;
+}
+
+.sem-capa::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--rosa-claro);
+  -webkit-mask: var(--coracao) center / 1.1rem 1rem no-repeat;
+  mask: var(--coracao) center / 1.1rem 1rem no-repeat;
 }
 
 .livro-titulo {
   display: block;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .livro-titulo a {
-  color: var(--tinta);
+  color: var(--texto);
+  text-decoration-color: var(--rosa-claro);
+  text-underline-offset: 0.18em;
 }
 
 .livro-titulo a:hover,
 .livro-titulo a:active {
-  color: var(--carimbo);
-}
-
-.livro-titulo a:active {
-  text-decoration-thickness: 2px;
+  color: var(--rosa);
 }
 
 .livro-detalhe {
   display: block;
   font-size: 0.9rem;
-  color: var(--tinta-fraca);
+  color: var(--texto-fraco);
 }
 
-/* --- a ficha de quem você tirou ------------------------------------------- */
+/* --- o cartão de quem você tirou, e o do resultado do quiz ------------------ */
 
 .ficha {
-  background: var(--ficha);
-  box-shadow: 0.3rem 0.3rem 0 var(--papel-sombra);
-  padding: 1.1rem 1.1rem 0.4rem;
-  font-family: var(--maquina);
-  color: var(--tinta);
+  background: var(--branco);
+  border-radius: 1.5rem;
+  padding: 1.2rem 1.25rem 0.7rem;
+  box-shadow: 0 0.9rem 1.8rem -1.1rem color-mix(in srgb, var(--rosa) 55%, transparent);
+  font-family: var(--letra);
+  color: var(--texto);
 }
 
 .ficha-titulo {
-  margin: 0 0 0.3rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 3px double var(--carimbo);
-  font-family: var(--titulo);
-  font-size: 1.15rem;
+  margin: 0 0 0.2rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--rosa);
 }
 
 .ficha dl {
@@ -152,8 +290,7 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.15rem;
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--pauta);
+  padding: 0.55rem 0;
 }
 
 @media (min-width: 40rem) {
@@ -164,14 +301,10 @@ h3 {
   }
 }
 
-.ficha .linha:last-child {
-  border-bottom: 0;
-}
-
 .ficha dt {
   font-size: 0.9rem;
   font-weight: 400;
-  color: var(--tinta-fraca);
+  color: var(--texto-fraco);
 }
 
 .ficha dd {
@@ -180,36 +313,76 @@ h3 {
   overflow-wrap: break-word;
 }
 
+/* O nome sorteado: um adesivo que gruda na página, com dois corações que escapam. */
 .carimbo {
+  position: relative;
   display: inline-block;
-  padding: 0.3rem 0.8rem 0.15rem;
-  border: 4px double var(--carimbo);
-  font-family: var(--titulo);
-  font-size: 1.6rem;
-  line-height: 1.15;
-  text-transform: uppercase;
-  color: var(--carimbo);
-  opacity: 0.92;
-  margin: 0.4rem 0 0.3rem;
+  margin: 0.45rem 0 0.35rem;
+  padding: 0.2rem 1.1rem 0.25rem;
+  border: 2px dashed var(--rosa-claro);
+  border-radius: 1.4rem;
+  background: var(--fundo);
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--rosa);
   transform: rotate(-3deg);
   transform-origin: left center;
-  animation: carimbar 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: grudar 520ms var(--pulinho) both;
 }
 
-@keyframes carimbar {
+.carimbo.lilas {
+  border-color: color-mix(in srgb, var(--uva) 35%, var(--lilas));
+  background: var(--lilas);
+  color: var(--uva);
+}
+
+.carimbo::before,
+.carimbo::after {
+  content: "";
+  position: absolute;
+  top: -0.3rem;
+  right: -0.2rem;
+  width: 0.9rem;
+  height: 0.82rem;
+  background: var(--rosa-claro);
+  -webkit-mask: var(--coracao) center / contain no-repeat;
+  mask: var(--coracao) center / contain no-repeat;
+  opacity: 0;
+  animation: escapar 900ms var(--chega) 260ms both;
+}
+
+.carimbo::after {
+  --para: translate(-1.4rem, -2.6rem) rotate(-24deg) scale(0.8);
+  animation-delay: 380ms;
+}
+
+.carimbo::before {
+  --para: translate(1.3rem, -2.2rem) rotate(18deg) scale(1.1);
+}
+
+@keyframes grudar {
   from {
     opacity: 0;
-    transform: rotate(-3deg) scale(1.7);
+    transform: rotate(-14deg) scale(0.5);
   }
   to {
-    opacity: 0.92;
+    opacity: 1;
     transform: rotate(-3deg) scale(1);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .carimbo {
-    animation: none;
+@keyframes escapar {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: var(--para);
   }
 }
 
@@ -217,34 +390,127 @@ h3 {
   white-space: pre-line;
 }
 
-.ideias {
-  border-top: 1px solid var(--pauta);
+.sugeridos {
+  margin: 0.1rem 0 0;
+  padding-left: 1.1rem;
 }
 
-/* --- lista de quem já entrou, na área de quem organiza -------------------- */
+.sugeridos li::marker {
+  color: var(--rosa-claro);
+}
+
+/* --- quiz: cada pergunta chega deslizando ----------------------------------- */
+/* Dois nomes para a mesma animação: trocar de um para o outro faz ela tocar de novo. */
+
+.st-key-quiz_par {
+  animation: chegar-a 380ms var(--chega) both;
+}
+
+.st-key-quiz_impar {
+  animation: chegar-b 380ms var(--chega) both;
+}
+
+@keyframes chegar-a {
+  from {
+    opacity: 0;
+    transform: translateX(1.75rem);
+  }
+}
+
+@keyframes chegar-b {
+  from {
+    opacity: 0;
+    transform: translateX(1.75rem);
+  }
+}
+
+:is(.st-key-quiz_par, .st-key-quiz_impar) [data-testid="stBaseButton-secondary"] {
+  border-radius: 1.25rem;
+  border-color: color-mix(in srgb, var(--uva) 30%, var(--lilas));
+  background: var(--branco);
+  padding: 0.75rem 1rem;
+}
+
+:is(.st-key-quiz_par, .st-key-quiz_impar) [data-testid="stBaseButton-secondary"]:active {
+  background: var(--lilas);
+  border-color: var(--uva);
+  color: var(--uva);
+}
+
+/* A barra do quiz enche aos poucos em vez de pular. */
+.stProgress [role="progressbar"] > div {
+  background: var(--nuvem);
+}
+
+.stProgress [role="progressbar"] > div > div {
+  transition: transform 420ms var(--chega);
+}
+
+/* --- lista de quem já entrou, na área de quem organiza ---------------------- */
 
 .inscritas {
   width: 100%;
   border-collapse: collapse;
-  font-family: var(--maquina);
+  font-family: var(--letra);
 }
 
 .inscritas th,
 .inscritas td {
-  padding: 0.45rem 0;
+  padding: 0.5rem 0;
   border: 0;
-  border-bottom: 1px solid var(--pauta);
+  border-bottom: 1px dashed var(--rosa-claro);
   text-align: left;
   vertical-align: baseline;
   overflow-wrap: anywhere;
 }
 
 .inscritas th {
-  font-weight: 700;
+  font-weight: 500;
   padding-right: 0.75rem;
 }
 
 .inscritas td {
   font-size: 0.9rem;
-  color: var(--tinta-fraca);
+  color: var(--texto-fraco);
+}
+
+/* --- quem pediu menos movimento: fica a troca de cor, saem os deslocamentos -- */
+
+@media (prefers-reduced-motion: reduce) {
+  .stApp button:active {
+    transform: none;
+  }
+
+  .carimbo {
+    animation: aparecer 200ms ease both;
+  }
+
+  .carimbo::before,
+  .carimbo::after {
+    display: none;
+  }
+
+  .st-key-quiz_par {
+    animation: aparecer 200ms ease both;
+  }
+
+  .st-key-quiz_impar {
+    animation: aparecer-b 200ms ease both;
+  }
+
+  .stProgress [role="progressbar"] > div > div {
+    transition: none;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes aparecer-b {
+  from {
+    opacity: 0;
+  }
 }

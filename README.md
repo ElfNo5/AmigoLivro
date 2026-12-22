@@ -68,7 +68,7 @@ incluindo as pastas `.streamlit` e `static`. O Streamlit só lê o
 | Passo | Quem | O que faz |
 |---|---|---|
 | 1 | Todo mundo | Abre o link, escreve o nome e cria um PIN de 4 números |
-| 2 | Todo mundo | Em **Meu pedido**, marca gêneros, busca ou digita livros, deixa um recado |
+| 2 | Todo mundo | Em **Meu pedido**, marca gêneros, busca ou digita livros, deixa um recado. Quem não sabe o que pedir faz o **Quiz** |
 | 3 | Quem organiza | Na área própria, vê quem já preencheu e aperta **Sortear** |
 | 4 | Todo mundo | Em **Quem eu tirei**, toca em **Revelar** e vê a ficha da pessoa |
 
@@ -76,6 +76,18 @@ O sorteio é uma roda única (A tira B, B tira C, até fechar em A): ninguém se
 tira, e na hora da revelação presencial a corrente não quebra em duplas
 fechadas. Precisa de pelo menos 3 pessoas. Depois do sorteio o cadastro fecha,
 mas o pedido continua editável.
+
+### Nada se perde no meio do caminho
+
+- **Tudo é salvo na hora**, sem botão: cada gênero marcado, cada livro, e o
+  recado enquanto a pessoa ainda está digitando.
+- **O navegador lembra de quem entrou.** Recarregar a página, perder o sinal ou
+  o app reiniciar não pede o PIN de novo; a pessoa volta na mesma aba e, no
+  quiz, na mesma pergunta. Isso vale por navegador: em outro aparelho ela entra
+  com o PIN.
+- **Em aparelho emprestado, use "Sair"**, que apaga essa lembrança.
+- A ficha de quem você tirou sempre pede o toque em **Revelar** de novo, de
+  propósito, para o nome não aparecer sozinho ao reabrir a página.
 
 Na **Área de quem organiza** também dá para zerar o PIN de quem esqueceu,
 remover alguém (antes do sorteio) e desfazer o sorteio. Ela nunca mostra os
@@ -119,6 +131,8 @@ Testes: `pip install pytest` e depois `pytest`. Eles não usam rede.
 - **O sigilo é de boa-fé.** Os pares ficam embaralhados, não criptografados:
   quem tem acesso ao Gist consegue decodificar se quiser. O PIN de 4 números
   segura curiosidade, não um ataque.
+- **O que não volta depois de uma queda:** o texto digitado na busca de livros
+  e no formulário de "digitar à mão" antes de tocar no botão.
 - **PIN zerado:** quem escolher aquele nome primeiro cria o PIN novo. Avise a
   pessoa na hora em que zerar.
 - **Um grupo por app.** Para outro grupo, faça outro deploy com outro Gist.
@@ -128,10 +142,12 @@ Testes: `pip install pytest` e depois `pytest`. Eles não usam rede.
 | Arquivo | Para quê |
 |---|---|
 | `app.py` | As telas |
-| `regras.py` | Cadastro, PIN, pedido e sorteio, sem rede nem disco |
+| `regras.py` | Cadastro, PIN, sessão, gêneros, pedido e sorteio, sem rede nem disco |
+| `quiz.py` | As perguntas e os perfis do quiz |
+| `navegador.py` | A memória do navegador: sessão lembrada e recado salvo enquanto se digita |
 | `dados.py` | Gravação no Gist (ou em arquivo local) |
 | `livros.py` | Busca na Open Library e no Google Books |
-| `estilo.css`, `.streamlit/config.toml` | O visual de ficha de biblioteca |
-| `static/` | As fontes Courier Prime (OFL) e Special Elite (Apache 2.0), com as licenças |
-| `tests/` | 170 testes |
+| `estilo.css`, `.streamlit/config.toml` | O visual "Docinho" (pastel, redondo) e as animações |
+| `static/` | A fonte Fredoka (OFL), com a licença |
+| `tests/` | 215 testes |
 | `docs/superpowers/` | O desenho aprovado e o plano de implementação |

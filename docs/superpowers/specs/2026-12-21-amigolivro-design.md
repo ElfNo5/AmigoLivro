@@ -96,3 +96,45 @@ específico, e quem a tirou vê esse pedido.
 
 Nomes de funções, organização interna dos módulos, texto exato da interface e
 detalhes do CSS.
+
+## Segunda rodada (2026-12-22), pedida pelo Leo
+
+1. **Não perder nada em queda ou reinício, e voltar do mesmo lugar.** Tudo é
+   gravado na hora (gêneros, livros, recado enquanto se digita). O navegador
+   guarda um token de sessão no localStorage (no servidor fica só o resumo),
+   e a aba e as respostas do quiz ficam no endereço da página.
+2. **Gêneros melhores.** De 22 para 58, em 8 grupos, com procura que ignora
+   acento. Os 22 nomes antigos continuam válidos, porque já estão gravados.
+3. **Quiz.** Seis perguntas, dez perfis, e o resultado sugere gêneros e livros
+   que entram no pedido com um toque.
+
+Chamadas do construtor: o token fica no localStorage e não no endereço, para
+quem copia o link não mandar junto o próprio acesso; a ficha de quem você
+tirou não é lembrada e pede "Revelar" de novo a cada visita.
+
+## Terceira rodada (2026-12-22): visual "Docinho"
+
+O Leo pediu uma interface mais fofa e fluida e escolheu, entre três esboços, a
+direção "Docinho": fundo rosado com bolinhas, tudo redondo, letra Fredoka,
+rosa-framboesa nos botões e lilás no quiz. Isso substitui o visual de ficha de
+biblioteca descrito acima.
+
+- Movimento: todo botão afunda ao toque; a pergunta seguinte do quiz chega
+  deslizando e a barra enche aos poucos; o nome sorteado aparece como um
+  adesivo que gruda, com dois corações que escapam. Quem pede menos movimento
+  no aparelho fica só com a troca de cor e um aparecer simples.
+- O rosa dos botões e links (#b03560) é mais escuro que o do esboço para o
+  texto passar de 4,5:1 de contraste.
+- Realce ao passar o mouse só existe onde há mouse: no celular ele "gruda"
+  depois do toque e a opção seguinte do quiz pareceria já escolhida.
+
+### Correção feita junto
+
+Na versão da segunda rodada, ao entrar, o navegador às vezes montava os campos
+do zero no meio de uma execução. O campo do recado nascia vazio, o vazio
+voltava ao servidor e era gravado por cima do recado; as abas ficavam sem
+nenhuma marcada. Em 24 entradas seguidas: 14 recados apagados e 7 vezes sem
+aba marcada. Agora o recado e a aba vão como valor inicial do próprio campo
+(`value` e `default`), e o componente do navegador não devolve mais o token
+que acabou de receber. Nas mesmas 24 entradas: nenhum recado apagado, nenhuma
+aba sem marca, inclusive com a corrida mantida de propósito.
