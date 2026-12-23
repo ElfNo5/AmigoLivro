@@ -25,33 +25,42 @@ GRUPOS = {
     "Romance": (
         "Romance", "Romance contemporâneo", "Romance de época", "Comédia romântica", "Dark romance",
         "Romantasia",
+        "Romance LGBTQIA+", "Romance esportivo", "Romance sobrenatural",
     ),
     "Fantasia e ficção científica": (
         "Fantasia", "Alta fantasia", "Fantasia urbana", "Fantasia sombria", "Ficção científica", "Distopia",
         "Cyberpunk", "Pós-apocalíptico", "Viagem no tempo",
+        "Mitologia e releituras", "Fantasia aconchegante", "Ópera espacial", "Afrofuturismo",
     ),
     "Suspense, mistério e terror": (
         "Suspense e thriller", "Suspense psicológico", "Mistério e policial", "Mistério aconchegante",
         "True crime", "Terror", "Terror gótico", "Sobrenatural",
+        "Detetive clássico", "Noir", "Espionagem", "Dark academia",
     ),
     "Literatura e clássicos": (
         "Clássicos", "Clássicos brasileiros", "Literatura brasileira", "Literatura latino-americana",
         "Literatura africana e afro-brasileira", "Literatura japonesa e coreana", "Ficção literária",
         "Ficção histórica", "Realismo mágico", "Drama familiar",
+        "Literatura portuguesa", "Literatura russa", "Literatura indígena", "Autoficção",
     ),
     "Leves e jovens": (
         "Jovem adulto", "New adult", "Infantojuvenil", "Ficção de conforto", "Humor",
+        "Aventura", "Fábulas e contos de fadas",
     ),
     "Poesia, contos e teatro": (
         "Poesia", "Contos e crônicas", "Teatro",
+        "Poesia contemporânea", "Cordel",
     ),
     "Quadrinhos": (
         "HQ e graphic novel", "Mangá", "Manhwa e webtoon",
+        "Super-heróis", "Tirinhas", "Quadrinhos brasileiros", "Light novel",
     ),
     "Vida real": (
         "Não ficção", "Biografia e memórias", "História", "Filosofia", "Psicologia", "Ciência e divulgação",
         "Autoajuda", "Negócios e finanças", "Ensaios", "Feminismo e sociedade", "Viagem", "Gastronomia",
         "Espiritualidade", "Arte e design",
+        "Jornalismo e reportagem", "Cartas e diários", "Natureza e meio ambiente", "Esportes",
+        "Música e cultura pop", "Hobbies e faça você mesmo",
     ),
 }
 GENEROS = tuple(genero for generos in GRUPOS.values() for genero in generos)

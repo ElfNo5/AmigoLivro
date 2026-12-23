@@ -9,27 +9,27 @@ PERFIS = {
     "aventura": {
         "titulo": "Explora-mundos",
         "descricao": "Você lê para sair daqui: quanto mais mapa, magia e viagem, melhor.",
-        "generos": ("Alta fantasia", "Fantasia urbana", "Romantasia", "Viagem no tempo"),
+        "generos": ("Alta fantasia", "Fantasia urbana", "Romantasia", "Viagem no tempo", "Mitologia e releituras"),
     },
     "romance": {
         "titulo": "Coração de manteiga",
         "descricao": "Você torce pelo casal desde a primeira troca de olhares e não tem vergonha disso.",
-        "generos": ("Romance contemporâneo", "Comédia romântica", "Romance de época", "Romantasia"),
+        "generos": ("Romance contemporâneo", "Comédia romântica", "Romance de época", "Romantasia", "Romance esportivo"),
     },
     "detetive": {
         "titulo": "Detetive de sofá",
         "descricao": "Você desconfia de todo mundo no capítulo dois e adora acertar no último.",
-        "generos": ("Suspense psicológico", "Mistério e policial", "Mistério aconchegante", "True crime"),
+        "generos": ("Suspense psicológico", "Mistério e policial", "Mistério aconchegante", "True crime", "Detetive clássico"),
     },
     "sombra": {
         "titulo": "Alma gótica",
         "descricao": "Casa velha, segredo de família e um arrepio na nuca: é aí que você se sente em casa.",
-        "generos": ("Terror", "Terror gótico", "Fantasia sombria", "Dark romance"),
+        "generos": ("Terror", "Terror gótico", "Fantasia sombria", "Dark romance", "Dark academia"),
     },
     "futuro": {
         "titulo": "Gente do futuro",
         "descricao": "Você gosta de histórias que perguntam e se o mundo fosse assim, de preferência dando errado.",
-        "generos": ("Distopia", "Ficção científica", "Cyberpunk", "Pós-apocalíptico"),
+        "generos": ("Distopia", "Ficção científica", "Cyberpunk", "Pós-apocalíptico", "Ópera espacial"),
     },
     "ideias": {
         "titulo": "Cabeça nas ideias",
@@ -39,22 +39,22 @@ PERFIS = {
     "raiz": {
         "titulo": "Raiz brasileira",
         "descricao": "Você gosta de se reconhecer na página: o sotaque, a rua, a mesa de domingo.",
-        "generos": ("Literatura brasileira", "Clássicos brasileiros", "Contos e crônicas", "Poesia"),
+        "generos": ("Literatura brasileira", "Clássicos brasileiros", "Contos e crônicas", "Poesia", "Cordel"),
     },
     "cobertor": {
         "titulo": "Time cobertor",
         "descricao": "Você quer terminar o livro mais leve do que começou, com chá do lado.",
-        "generos": ("Ficção de conforto", "Comédia romântica", "Mistério aconchegante", "Humor"),
+        "generos": ("Ficção de conforto", "Comédia romântica", "Mistério aconchegante", "Humor", "Fantasia aconchegante"),
     },
     "quadrinho": {
         "titulo": "Olho de quadrinho",
         "descricao": "Para você, história boa também se conta em desenho, quadro a quadro.",
-        "generos": ("Mangá", "HQ e graphic novel", "Manhwa e webtoon"),
+        "generos": ("Mangá", "HQ e graphic novel", "Manhwa e webtoon", "Tirinhas"),
     },
     "real": {
         "titulo": "Curiosidade em pessoa",
         "descricao": "Nada te prende mais do que saber que aquilo aconteceu de verdade.",
-        "generos": ("Biografia e memórias", "História", "True crime", "Viagem"),
+        "generos": ("Biografia e memórias", "História", "True crime", "Viagem", "Jornalismo e reportagem"),
     },
 }
 
