@@ -106,6 +106,13 @@ uma chave gratuita. Se quiser:
 Com a chave, o Google é consultado primeiro e a Open Library vira o plano B.
 Em qualquer caso, quem não achar o livro pode digitá-lo à mão.
 
+**Ideias por gênero.** O app pede primeiro os livros do assunto que têm edição
+em português. Os catálogos têm pouca coisa assim (às vezes um livro só), então,
+quando vêm menos de seis, a lista é completada com o resto do mesmo assunto,
+até doze. Esses aparecem com o aviso "(título original)", porque o catálogo não
+tem a edição em português deles; a tradução brasileira pode existir com outro
+nome.
+
 ## Rodar no computador
 
 ```bash
@@ -149,5 +156,5 @@ Testes: `pip install pytest` e depois `pytest`. Eles não usam rede.
 | `livros.py` | Busca na Open Library e no Google Books |
 | `estilo.css`, `.streamlit/config.toml` | O visual "Docinho" (pastel, redondo) e as animações |
 | `static/` | A fonte Fredoka (OFL), com a licença |
-| `tests/` | 236 testes |
+| `tests/` | 244 testes |
 | `docs/superpowers/` | O desenho aprovado e o plano de implementação |

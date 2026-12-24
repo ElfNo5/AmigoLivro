@@ -179,3 +179,22 @@ aberta com sessão guardada, entrar, sair) e nunca depois: 0 de 40. Com isso o
 primeiro toque depois de um reinício do servidor também vale (6 de 6).
 Descoberta no caminho: quando o servidor reinicia, a página só reconecta; ela
 não roda de novo até o primeiro toque.
+
+## Sexta rodada (2026-12-24): ideias por gênero vinham com pouquíssimos livros
+
+O Leo mostrou "Pós-apocalíptico" trazendo um livro só ("A Estrada"). A consulta
+pedia o assunto restrito a obras com edição em português (`language:por`), e a
+Open Library tem pouca coisa catalogada assim.
+
+- As ideias agora são montadas em etapas: Google (se houver chave), Open Library
+  com edição em português e, se ainda houver menos de seis, Open Library sem o
+  filtro de idioma. Para em doze. Uma etapa que falha é pulada.
+- Cada livro leva a marca `original` (título da obra, sem edição em português
+  no catálogo) e a tela mostra "(título original)" ao lado do autor. A marca
+  não é gravada no pedido.
+- Escolha feita: completar com o mesmo assunto no título original, em vez de
+  alargar o assunto para manter tudo em português. Para a pessoa que vai
+  comprar, um livro certo do gênero com o nome em inglês serve mais do que um
+  livro em português de um gênero vizinho.
+- Não conferido contra a Open Library de verdade (o ambiente não a alcança);
+  conferido contra um catálogo de mentira no formato documentado.

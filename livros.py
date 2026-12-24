@@ -6,6 +6,9 @@
 
 As duas devolvem registros incompletos com frequência, então a leitura
 confere campo a campo e nunca presume que algo veio.
+
+Cada livro devolvido diz em "original" se o título é o da obra (True) ou o de
+uma edição em português (False). É só para a tela avisar; não é gravado.
 """
 import requests
 
@@ -19,6 +22,7 @@ _CAMPOS_OPEN_LIBRARY = (
 )
 _USER_AGENT = "Amigolivro/1.0 (amigo secreto de livros; uso pessoal)"
 _QUANTOS = 12
+_MINIMO = 6  # com menos ideias em português do que isso, a lista é completada com o resto do assunto
 
 # gênero (regras.GENEROS) -> (assunto na Open Library, assunto no Google Books)
 ASSUNTOS = {
@@ -125,13 +129,34 @@ def buscar(consulta, chave_google=None, http=None):
 
 
 def ideias(genero, chave_google=None, http=None):
-    """Sugestões de livros de um gênero, de preferência com edição em português."""
+    """Sugestões de livros de um gênero.
+
+    Primeiro o que tem edição em português: no Google, se houver chave, e na Open Library. Os
+    catálogos têm pouca coisa em português por assunto (um livro só, em alguns gêneros), então, se
+    vierem menos de _MINIMO, a lista é completada com o resto do mesmo assunto, com o título original.
+    Uma consulta que falha é pulada; só há erro se nenhuma trouxer nada.
+    """
     if genero not in ASSUNTOS:
         raise ErroDeBusca("Não conheço esse gênero.")
     na_open_library, no_google = ASSUNTOS[genero]
-    return _nas_bases(
-        f'subject:"{na_open_library}" language:por', f'subject:"{no_google}"', chave_google, http
-    )
+    http = http or requests.get
+    consultas = [
+        lambda: _na_open_library(f'subject:"{na_open_library}" language:por', http),
+        lambda: _na_open_library(f'subject:"{na_open_library}"', http),
+    ]
+    if chave_google:
+        consultas.insert(0, lambda: _no_google(f'subject:"{no_google}"', chave_google, http))
+    achados, falha = [], None
+    for consulta in consultas:
+        try:
+            achados = _sem_repetidos(achados + consulta())
+        except ErroDeBusca as erro:
+            falha = erro
+        if len(achados) >= _MINIMO:
+            break
+    if falha and not achados:
+        raise falha
+    return achados[:_QUANTOS]
 
 
 def _nas_bases(consulta_open_library, consulta_google, chave_google, http):
@@ -198,6 +223,7 @@ def _da_open_library(doc):
         "capa": f"https://covers.openlibrary.org/b/id/{capa}-M.jpg" if isinstance(capa, int) and capa > 0 else None,
         "link": f"https://openlibrary.org{caminho}" if isinstance(caminho, str) and caminho.startswith("/") else None,
         "fonte": "openlibrary",
+        "original": "por" not in _lista(edicao.get("language")),
     }
 
 
@@ -217,6 +243,7 @@ def _do_google(item):
         "capa": _https(imagens.get("thumbnail") or imagens.get("smallThumbnail")),
         "link": _https(info.get("canonicalVolumeLink") or info.get("infoLink")),
         "fonte": "google",
+        "original": False,  # a consulta ao Google já pede só edições em português
     }
 
 

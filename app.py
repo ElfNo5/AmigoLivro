@@ -100,6 +100,9 @@ def html_do_livro(livro):
     if livro.get("link"):
         titulo = f'<a href="{escape(livro["link"])}" target="_blank" rel="noopener noreferrer">{titulo}</a>'
     detalhe = ", ".join(parte for parte in (livro.get("autor"), str(livro.get("ano") or "")) if parte)
+    if livro.get("original"):  # a busca não achou edição em português: o título pode estar em inglês
+        aviso = "(título\u00a0original)"  # espaço que não quebra: o aviso desce inteiro para a linha de baixo
+        detalhe = f"{detalhe} {aviso}" if detalhe else aviso
     return (
         f'<div class="livro">{capa}<p><span class="livro-titulo">{titulo}</span>'
         f'<span class="livro-detalhe">{escape(detalhe)}</span></p></div>'

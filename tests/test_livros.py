@@ -32,9 +32,14 @@ class HttpFalso:
     def __call__(self, url, params=None, headers=None, timeout=None):
         self.chamadas.append({"url": url, "params": params, "headers": headers, "timeout": timeout})
         resposta = self._respostas[url]
+        if callable(resposta):  # responde conforme os parâmetros da chamada
+            resposta = resposta(params)
         if isinstance(resposta, Exception):
             raise resposta
         return resposta
+
+    def consultas(self):
+        return [chamada["params"]["q"] for chamada in self.chamadas]
 
     def urls(self):
         return [chamada["url"] for chamada in self.chamadas]
@@ -141,6 +146,7 @@ def test_openlibrary_prefere_titulo_capa_e_link_da_edicao():
             "capa": "https://covers.openlibrary.org/b/id/12345678-M.jpg",
             "link": "https://openlibrary.org/books/OL32847566M",
             "fonte": "openlibrary",
+            "original": False,  # o título veio de uma edição em português
         }
     ]
 
@@ -157,6 +163,7 @@ def test_openlibrary_sem_edicao_usa_a_obra():
             "capa": "https://covers.openlibrary.org/b/id/10313767-M.jpg",
             "link": "https://openlibrary.org/works/OL20893640W",
             "fonte": "openlibrary",
+            "original": True,  # sem edição em português, fica o título da obra
         }
     ]
 
@@ -203,6 +210,7 @@ def test_google_parametros_e_leitura():
             "capa": "https://books.google.com/books/content?id=zyTCAlFPjgYC&img=1&zoom=1",
             "link": "https://books.google.com/books/about/Torto_Arado.html?hl=&id=zyTCAlFPjgYC",
             "fonte": "google",
+            "original": False,
         }
     ]
 
@@ -299,7 +307,7 @@ def test_registros_incompletos_da_openlibrary_nao_quebram():
 
     achados = livros.buscar("qualquer coisa", http=http)
 
-    vazio = {"autor": "", "ano": None, "capa": None, "link": None, "fonte": "openlibrary"}
+    vazio = {"autor": "", "ano": None, "capa": None, "link": None, "fonte": "openlibrary", "original": True}
     assert achados == [
         {"titulo": "Só o título", **vazio},
         {"titulo": "Edições vazias", **vazio},
@@ -328,7 +336,7 @@ def test_registros_incompletos_do_google_nao_quebram():
 
     achados = livros.buscar("qualquer coisa", chave_google="k", http=http)
 
-    vazio = {"autor": "", "ano": None, "capa": None, "link": None, "fonte": "google"}
+    vazio = {"autor": "", "ano": None, "capa": None, "link": None, "fonte": "google", "original": False}
     assert achados == [
         {"titulo": "Só o título", **vazio},
         {"titulo": "Campos nulos", **vazio},
@@ -346,20 +354,107 @@ def test_duplicados_saem():
 
 
 # --- ideias por gênero ------------------------------------------------------
+# Primeiro o que tem edição em português. Se vier pouco (menos de seis), a lista é completada com o
+# resto do mesmo assunto, que aparece com o título original.
 
-def test_ideias_na_openlibrary_pede_o_assunto_com_edicao_em_portugues():
-    http = HttpFalso(openlibrary=da_openlibrary(MEIA_NOITE))
+def em_portugues(n):
+    """Uma obra com edição em português no catálogo."""
+    return {
+        "key": f"/works/OL{n}W", "title": f"Original Title {n}", "author_name": [f"Autora {n}"],
+        "editions": {"numFound": 1, "start": 0, "docs": [
+            {"key": f"/books/OL{n}M", "title": f"Título em Português {n}", "language": ["por"]},
+        ]},
+    }
+
+
+def so_no_original(n):
+    """Uma obra que o catálogo só tem em inglês."""
+    return {
+        "key": f"/works/OL{n}W", "title": f"Original Title {n}", "author_name": [f"Autora {n}"],
+        "editions": {"numFound": 1, "start": 0, "docs": [
+            {"key": f"/books/OL{n}M", "title": f"Original Title {n}", "language": ["eng"]},
+        ]},
+    }
+
+
+def catalogo(em_pt, sem_filtro):
+    """A Open Library de mentira: responde uma coisa à consulta com language:por e outra à consulta sem ela."""
+    return lambda params: em_pt if "language:por" in params["q"] else sem_filtro
+
+
+def test_ideias_com_bastante_coisa_em_portugues_fazem_uma_consulta_so():
+    seis = [em_portugues(n) for n in range(1, 7)]
+    http = HttpFalso(openlibrary=catalogo(da_openlibrary(*seis), requests.ConnectionError("não era para chamar")))
 
     achados = livros.ideias("Fantasia", http=http)
 
-    (chamada,) = http.chamadas
-    assert chamada["url"] == OPEN_LIBRARY
-    assert chamada["params"]["q"] == 'subject:"fantasy" language:por'
-    assert [a["titulo"] for a in achados] == ["A Biblioteca da Meia-Noite"]
+    assert http.consultas() == ['subject:"fantasy" language:por']
+    assert [a["titulo"] for a in achados] == [f"Título em Português {n}" for n in range(1, 7)]
+    assert not any(a["original"] for a in achados)
 
 
-def test_ideias_no_google_pede_o_assunto_em_portugues():
-    http = HttpFalso(google=do_google(TORTO_ARADO))
+def test_ideias_com_pouca_coisa_em_portugues_sao_completadas_com_o_resto_do_assunto():
+    # o caso do "Pós-apocalíptico": o catálogo só tinha um livro com edição em português
+    a_estrada = em_portugues(1)
+    resto = [a_estrada, so_no_original(2), so_no_original(3), so_no_original(4)]  # a busca sem filtro repete o primeiro
+    http = HttpFalso(openlibrary=catalogo(da_openlibrary(a_estrada), da_openlibrary(*resto)))
+
+    achados = livros.ideias("Pós-apocalíptico", http=http)
+
+    assert http.consultas() == ['subject:"post-apocalyptic fiction" language:por', 'subject:"post-apocalyptic fiction"']
+    assert [a["titulo"] for a in achados] == [
+        "Título em Português 1", "Original Title 2", "Original Title 3", "Original Title 4",
+    ]
+    assert [a["original"] for a in achados] == [False, True, True, True]
+
+
+def test_ideias_nao_passam_de_doze():
+    http = HttpFalso(openlibrary=catalogo(
+        da_openlibrary(*[em_portugues(n) for n in range(1, 4)]),
+        da_openlibrary(*[so_no_original(n) for n in range(10, 30)]),
+    ))
+
+    achados = livros.ideias("Fantasia", http=http)
+
+    assert len(achados) == 12
+    assert [a["titulo"] for a in achados[:3]] == [f"Título em Português {n}" for n in range(1, 4)]
+
+
+def test_ideias_ficam_com_o_que_ja_tinham_se_o_complemento_falha():
+    http = HttpFalso(openlibrary=catalogo(da_openlibrary(em_portugues(1)), requests.Timeout("demorou")))
+
+    achados = livros.ideias("Fantasia", http=http)
+
+    assert [a["titulo"] for a in achados] == ["Título em Português 1"]
+    assert len(http.chamadas) == 2
+
+
+def test_ideias_usam_o_complemento_quando_a_primeira_consulta_falha():
+    http = HttpFalso(openlibrary=catalogo(Resposta(500, {}), da_openlibrary(so_no_original(2))))
+
+    assert [a["titulo"] for a in livros.ideias("Fantasia", http=http)] == ["Original Title 2"]
+
+
+def test_ideias_com_tudo_falhando_levantam_erro_de_busca():
+    http = HttpFalso(openlibrary=Resposta(500, {}), google=requests.ConnectionError("sem rede"))
+
+    with pytest.raises(ErroDeBusca) as erro:
+        livros.ideias("Fantasia", chave_google="chave-secreta", http=http)
+
+    assert "chave-secreta" not in str(erro.value)
+    assert http.urls() == [GOOGLE_BOOKS, OPEN_LIBRARY, OPEN_LIBRARY]
+
+
+def test_ideias_de_um_assunto_vazio_devolvem_lista_vazia():
+    http = HttpFalso(openlibrary=da_openlibrary())
+
+    assert livros.ideias("Fantasia", http=http) == []
+    assert len(http.chamadas) == 2
+
+
+def test_ideias_com_chave_e_bastante_coisa_no_google_param_nele():
+    volumes = [{"volumeInfo": {"title": f"Livro {n}", "authors": ["Alguém"]}} for n in range(6)]
+    http = HttpFalso(google=do_google(*volumes), openlibrary=requests.ConnectionError("não era para chamar"))
 
     achados = livros.ideias("Ficção científica", chave_google="k", http=http)
 
@@ -367,7 +462,23 @@ def test_ideias_no_google_pede_o_assunto_em_portugues():
     assert chamada["url"] == GOOGLE_BOOKS
     assert chamada["params"]["q"] == 'subject:"Science fiction"'
     assert chamada["params"]["langRestrict"] == "pt"
-    assert [a["titulo"] for a in achados] == ["Torto Arado"]
+    assert len(achados) == 6
+
+
+def test_ideias_com_chave_e_pouca_coisa_no_google_sao_completadas_pela_openlibrary():
+    http = HttpFalso(
+        google=do_google(TORTO_ARADO),
+        openlibrary=catalogo(da_openlibrary(em_portugues(1)), da_openlibrary(so_no_original(2))),
+    )
+
+    achados = livros.ideias("Ficção científica", chave_google="k", http=http)
+
+    assert http.urls() == [GOOGLE_BOOKS, OPEN_LIBRARY, OPEN_LIBRARY]
+    assert [(a["titulo"], a["fonte"], a["original"]) for a in achados] == [
+        ("Torto Arado", "google", False),
+        ("Título em Português 1", "openlibrary", False),
+        ("Original Title 2", "openlibrary", True),
+    ]
 
 
 def test_ideias_de_genero_desconhecido_nao_chama_a_rede():

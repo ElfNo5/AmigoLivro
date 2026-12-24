@@ -858,3 +858,24 @@ def test_o_numero_de_perguntas_que_o_app_anuncia_e_o_do_quiz():
 
     assert anunciado in textos(entrar(abrir(), "Bia"))  # o convite em "Meu pedido"
     assert anunciado in textos(entrar(abrir(endereco={"aba": "quiz"}), "Bia"))  # a abertura do próprio quiz
+
+
+def test_sugestao_sem_edicao_em_portugues_avisa_que_o_titulo_e_o_original(monkeypatch):
+    estacao = {"titulo": "Station Eleven", "autor": "Emily St. John Mandel", "ano": 2014, "capa": None, "link": None,
+               "fonte": "openlibrary", "original": True}
+    estrada = {"titulo": "A Estrada", "autor": "Cormac McCarthy", "ano": 2006, "capa": None, "link": None,
+               "fonte": "openlibrary", "original": False}
+    monkeypatch.setattr(livros, "ideias", lambda genero, chave_google=None: [estrada, estacao])
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "0000000000"}), "Bia")
+
+    at.pills(key="quiz_ideias").set_value("Poesia").run()
+
+    assert "Emily St. John Mandel, 2014 (título\u00a0original)" in textos(at)  # \u00a0: espaço que não quebra a linha
+    assert "Cormac McCarthy, 2006<" in textos(at)  # o que tem edição em português não leva o aviso
+
+    at.button(key="qadd_1").click().run()  # pedir o livro guarda só os dados do livro, sem o aviso
+    assert gravado()["participantes"]["bia"]["livros"] == [
+        {"titulo": "Station Eleven", "autor": "Emily St. John Mandel", "ano": 2014, "capa": None, "link": None,
+         "fonte": "openlibrary"},
+    ]
