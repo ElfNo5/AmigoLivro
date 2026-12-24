@@ -143,11 +143,11 @@ Testes: `pip install pytest` e depois `pytest`. Eles não usam rede.
 |---|---|
 | `app.py` | As telas |
 | `regras.py` | Cadastro, PIN, sessão, gêneros, pedido e sorteio, sem rede nem disco |
-| `quiz.py` | As perguntas e os perfis do quiz |
+| `quiz.py` | As dez perguntas do quiz, os perfis e os livros que cada perfil indica |
 | `navegador.py` | A memória do navegador: sessão lembrada e recado salvo enquanto se digita |
 | `dados.py` | Gravação no Gist (ou em arquivo local) |
 | `livros.py` | Busca na Open Library e no Google Books |
 | `estilo.css`, `.streamlit/config.toml` | O visual "Docinho" (pastel, redondo) e as animações |
 | `static/` | A fonte Fredoka (OFL), com a licença |
-| `tests/` | 215 testes |
+| `tests/` | 236 testes |
 | `docs/superpowers/` | O desenho aprovado e o plano de implementação |

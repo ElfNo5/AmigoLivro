@@ -518,3 +518,41 @@ def test_cadastro_antigo_sem_sessoes_continua_funcionando(estado):
     assert regras.quem_e(estado, token) == "bia"
     regras.redefinir_pin(estado, "bia")
     assert regras.quem_e(estado, token) is None
+
+
+GENEROS_DA_SEGUNDA_VERSAO = [
+    "Romance", "Romance contemporâneo", "Romance de época", "Comédia romântica", "Dark romance", "Romantasia",
+    "Fantasia", "Alta fantasia", "Fantasia urbana", "Fantasia sombria", "Ficção científica", "Distopia",
+    "Cyberpunk", "Pós-apocalíptico", "Viagem no tempo", "Suspense e thriller", "Suspense psicológico",
+    "Mistério e policial", "Mistério aconchegante", "True crime", "Terror", "Terror gótico", "Sobrenatural",
+    "Clássicos", "Clássicos brasileiros", "Literatura brasileira", "Literatura latino-americana",
+    "Literatura africana e afro-brasileira", "Literatura japonesa e coreana", "Ficção literária",
+    "Ficção histórica", "Realismo mágico", "Drama familiar", "Jovem adulto", "New adult", "Infantojuvenil",
+    "Ficção de conforto", "Humor", "Poesia", "Contos e crônicas", "Teatro", "HQ e graphic novel", "Mangá",
+    "Manhwa e webtoon", "Não ficção", "Biografia e memórias", "História", "Filosofia", "Psicologia",
+    "Ciência e divulgação", "Autoajuda", "Negócios e finanças", "Ensaios", "Feminismo e sociedade", "Viagem",
+    "Gastronomia", "Espiritualidade", "Arte e design",
+]
+
+
+def test_generos_ja_escolhidos_na_segunda_versao_continuam_validos(estado):
+    regras.cadastrar(estado, "Bia", "1234")
+
+    regras.salvar_pedido(estado, "bia", GENEROS_DA_SEGUNDA_VERSAO, "")
+
+    assert sorted(estado["participantes"]["bia"]["generos"]) == sorted(GENEROS_DA_SEGUNDA_VERSAO)
+
+
+@pytest.mark.parametrize("busca, genero, grupo", [
+    ("lgbt", "Romance LGBTQIA+", "Romance"),
+    ("mitologia", "Mitologia e releituras", "Fantasia e ficção científica"),
+    ("academia", "Dark academia", "Suspense, mistério e terror"),
+    ("indigena", "Literatura indígena", "Literatura e clássicos"),
+    ("fabula", "Fábulas e contos de fadas", "Leves e jovens"),
+    ("cordel", "Cordel", "Poesia, contos e teatro"),
+    ("tirinha", "Tirinhas", "Quadrinhos"),
+    ("reportagem", "Jornalismo e reportagem", "Vida real"),
+])
+def test_generos_da_terceira_leva_aparecem_na_procura_e_no_grupo_certo(busca, genero, grupo):
+    assert genero in regras.procurar_generos(busca)
+    assert genero in regras.GRUPOS[grupo]

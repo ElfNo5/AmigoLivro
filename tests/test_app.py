@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 import dados
 import livros
 import navegador
+import quiz
 import regras
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -669,7 +670,7 @@ def test_volta_na_mesma_aba_e_na_mesma_pergunta_do_quiz(monkeypatch):
     at = abrir(endereco={"aba": "quiz", "quiz": "02"})
 
     assert at.segmented_control(key="aba").value == "Quiz"
-    assert "Pergunta 3 de 6" in [barra.text for barra in at.get("progress")]
+    assert "Pergunta 3 de 10" in [barra.text for barra in at.get("progress")]
     assert tem(at.button, "quiz_2_0")
 
 
@@ -730,23 +731,68 @@ def test_quiz_do_comeco_ao_fim_e_adota_os_generos(monkeypatch):
 
     semear("Bia", "Duda", "Eva", preparar=pedido_da_bia)
     at = entrar(abrir(endereco={"aba": "quiz"}), "Bia")
+    assert "Pergunta 1 de 10" in [barra.text for barra in at.get("progress")]
 
-    for numero in range(6):
+    for numero in range(10):
         at.button(key=f"quiz_{numero}_0").click().run()
     assert not at.exception
-    assert at.query_params["quiz"] == "000000"
-    assert "Explora-mundos" in textos(at)
+    assert at.query_params["quiz"] == "0000000000"
+    # marcando sempre a primeira: Raiz brasileira na frente e Curiosidade em pessoa em segundo (ver test_quiz.py)
+    assert "Raiz brasileira" in textos(at)
+    assert "Curiosidade em pessoa" in textos(at)
 
     at.button(key="quiz_adotar").click().run()
     assert gravado()["participantes"]["bia"]["generos"] == [
-        "Romance contemporâneo", "Comédia romântica", "Romantasia",
-        "Alta fantasia", "Fantasia urbana", "Viagem no tempo", "Poesia",
+        "Romantasia", "Clássicos brasileiros", "Literatura brasileira", "Poesia", "Contos e crônicas", "Cordel",
+        "Biografia e memórias", "História",
     ]
     assert not tem(at.button, "quiz_adotar")  # já está tudo no pedido
 
-    at.pills(key="quiz_ideias").set_value("Alta fantasia").run()
+    at.pills(key="quiz_ideias").set_value("Literatura brasileira").run()
     at.button(key="qadd_0").click().run()
     assert gravado()["participantes"]["bia"]["livros"] == [TORTO_ARADO]
+
+
+def test_quiz_indica_livros_do_perfil_sem_depender_da_busca(monkeypatch):
+    def busca_fora_do_ar(*args, **kwargs):
+        raise AssertionError("os livros do resultado não podem depender da busca")
+
+    monkeypatch.setattr(livros, "ideias", busca_fora_do_ar)
+    monkeypatch.setattr(livros, "buscar", busca_fora_do_ar)
+    semear("Bia", "Duda", "Eva")
+
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "0000000000"}), "Bia")
+
+    assert not at.exception
+    for titulo in ("Torto Arado", "Capitães da Areia", "Auto da Compadecida", "Eu Sou Malala"):
+        assert titulo in textos(at)
+    assert [at.button(key=f"qlivro_{i}").label for i in range(4)] == ["Quero"] * 4
+
+
+def test_quiz_poe_um_livro_indicado_na_lista_com_um_toque():
+    semear("Bia", "Duda", "Eva")
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "0000000000"}), "Bia")
+
+    at.button(key="qlivro_1").click().run()
+
+    assert not at.exception
+    assert gravado()["participantes"]["bia"]["livros"] == [
+        {"titulo": "Capitães da Areia", "autor": "Jorge Amado", "ano": None, "capa": None, "link": None, "fonte": "manual"},
+    ]
+    # quem já tem o livro na lista vê isso no lugar do botão de pedir, e não consegue pedir duas vezes
+    assert (at.button(key="qlivro_1").label, at.button(key="qlivro_1").disabled) == ("Na lista", True)
+    assert (at.button(key="qlivro_0").label, at.button(key="qlivro_0").disabled) == ("Quero", False)
+
+
+def test_quiz_reconhece_o_livro_que_ja_estava_na_lista_mesmo_escrito_de_outro_jeito():
+    def bia_ja_pediu(estado):
+        regras.adicionar_livro(estado, "bia", {"titulo": "torto  arado", "autor": "ITAMAR VIEIRA JUNIOR"})
+
+    semear("Bia", "Duda", "Eva", preparar=bia_ja_pediu)
+
+    at = entrar(abrir(endereco={"aba": "quiz", "quiz": "0000000000"}), "Bia")
+
+    assert (at.button(key="qlivro_0").label, at.button(key="qlivro_0").disabled) == ("Na lista", True)
 
 
 def test_quiz_volta_uma_pergunta_e_recomeca():
@@ -803,3 +849,12 @@ def test_as_abas_ja_nascem_com_a_do_endereco_marcada(monkeypatch):
     at = abrir(endereco={"aba": "quiz"})
 
     assert list(at.segmented_control(key="aba").proto.default) == [1]  # 0 = Meu pedido, 1 = Quiz
+
+
+
+def test_o_numero_de_perguntas_que_o_app_anuncia_e_o_do_quiz():
+    semear("Bia", "Duda", "Eva")
+    anunciado = f"{len(quiz.PERGUNTAS)} perguntas"
+
+    assert anunciado in textos(entrar(abrir(), "Bia"))  # o convite em "Meu pedido"
+    assert anunciado in textos(entrar(abrir(endereco={"aba": "quiz"}), "Bia"))  # a abertura do próprio quiz

@@ -203,11 +203,20 @@ def esquecer_sessao():
 
 # --- meu pedido -------------------------------------------------------------
 
-def linha_de_livro(livro, rotulo, chave):
+def linha_de_livro(livro, rotulo, chave, na_lista=False):
     """Um livro com um botão ao lado. Devolve True quando o botão é tocado."""
     with st.container(horizontal=True, wrap=False, vertical_alignment="center", gap="small"):
         st.html(html_do_livro(livro))
-        return st.button(rotulo, key=chave, size="small")
+        return st.button("Na lista" if na_lista else rotulo, key=chave, size="small", disabled=na_lista)
+
+
+def ja_pediu(pessoa, livro):
+    """O mesmo critério de regras.adicionar_livro: título e autor, sem ligar para acento ou maiúscula."""
+    return any(
+        regras.chave(outro["titulo"]) == regras.chave(livro["titulo"])
+        and regras.chave(outro["autor"]) == regras.chave(livro["autor"])
+        for outro in pessoa["livros"]
+    )
 
 
 def salvar_generos(eu, generos):
@@ -263,7 +272,7 @@ def tela_do_pedido(estado, eu):
             st.session_state[f"grupo_{indice}"] = [g for g in do_grupo if g in escolhidos]
             st.pills(grupo, do_grupo, selection_mode="multi", key=f"grupo_{indice}",
                      on_change=ao_mudar_grupo, args=(eu, indice))
-    st.caption("Não sabe o que marcar? O Quiz sugere gêneros em seis perguntas.")
+    st.caption(f"Não sabe o que marcar? O Quiz sugere gêneros e livros em {len(quiz.PERGUNTAS)} perguntas.")
 
     # O recado gravado vai em `value`, e não pelo session_state: é esse valor que o navegador usa
     # quando monta o campo do zero. Vazio ali, o vazio voltava e era gravado por cima do recado.
@@ -322,7 +331,8 @@ def tela_do_quiz(estado, eu):
         numero = len(respostas)
         pergunta = quiz.PERGUNTAS[numero]
         if numero == 0:
-            st.write("Não sabe o que pedir? Seis perguntas rápidas e saem gêneros com a sua cara.")
+            st.write(f"Não sabe o que pedir? São {total} perguntas rápidas e sai o seu perfil de leitura, "
+                     "com gêneros e livros para pôr no pedido.")
         st.progress(numero / total, text=f"Pergunta {numero + 1} de {total}")
         # A chave alterna a cada pergunta para o estilo.css fazer a pergunta nova chegar deslizando.
         with st.container(key="quiz_impar" if numero % 2 else "quiz_par"):
@@ -342,6 +352,7 @@ def tela_do_quiz(estado, eu):
         '<section class="ficha"><p class="ficha-titulo">Seu perfil de leitura</p><dl>'
         f'<div class="linha"><dt>você é</dt><dd><span class="carimbo lilas">{escape(saiu["perfil"])}</span></dd></div>'
         f'<div class="linha"><dt>porque</dt><dd>{escape(saiu["descricao"])}</dd></div>'
+        f'<div class="linha"><dt>com um pé em</dt><dd>{escape(saiu["segundo"])}</dd></div>'
         f'<div class="linha"><dt>combina com</dt><dd><ul class="sugeridos">{generos}</ul></dd></div>'
         "</dl></section>"
     )
@@ -353,7 +364,13 @@ def tela_do_quiz(estado, eu):
             st.session_state["aviso"] = "Gêneros no seu pedido."
             st.rerun()
 
-    genero = st.pills("Ver livros de", saiu["generos"], key="quiz_ideias")
+    st.subheader("Livros para começar")
+    for i, livro in enumerate(saiu["livros"]):
+        if linha_de_livro(livro, "Quero", f"qlivro_{i}", na_lista=ja_pediu(pessoa, livro)):
+            if gravar(lambda estado: regras.adicionar_livro(estado, eu, livro), "Entrou na sua lista."):
+                st.rerun()
+
+    genero = st.pills("Mais ideias, por gênero", saiu["generos"], key="quiz_ideias")
     if genero:
         try:
             with st.spinner("Procurando ideias"):

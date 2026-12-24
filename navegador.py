@@ -16,15 +16,21 @@ _JS = """
 export default function (component) {
   const { data, setStateValue } = component;
   const CHAVE = "amigolivro.sessao";
+  const DITO = "__amigolivro_dito";  // o que esta página já contou ao servidor
+  let atual = "";
   try {
     if (data.esquecer) localStorage.removeItem(CHAVE);
     if (data.guardar) localStorage.setItem(CHAVE, data.guardar);
-    const atual = localStorage.getItem(CHAVE) || "";
-    // O token que o servidor acabou de mandar não é devolvido: isso pediria uma execução
-    // no meio da que está montando a página, e as abas ficavam sem nenhuma marcada.
-    if (atual !== data.guardar) setStateValue("token", atual);
+    atual = localStorage.getItem(CHAVE) || "";
   } catch (erro) {
-    setStateValue("token", "");
+    atual = "";  // navegador sem localStorage: funciona, só não lembra
+  }
+  // Conta ao servidor o que está guardado na hora em que isso muda (página aberta com sessão guardada,
+  // entrar, sair) e nunca de novo. Cada aviso pede uma execução nova da página; repetido mais tarde,
+  // ele caía em cima do toque que a pessoa tinha acabado de dar, e o toque se perdia.
+  if ((window[DITO] || "") !== atual) {
+    window[DITO] = atual;
+    setStateValue("token", atual);
   }
 
   let espera;

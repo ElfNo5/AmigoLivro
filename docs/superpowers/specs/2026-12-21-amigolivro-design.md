@@ -138,3 +138,44 @@ aba marcada. Agora o recado e a aba vão como valor inicial do próprio campo
 (`value` e `default`), e o componente do navegador não devolve mais o token
 que acabou de receber. Nas mesmas 24 entradas: nenhum recado apagado, nenhuma
 aba sem marca, inclusive com a corrida mantida de propósito.
+
+## Quarta rodada (2026-12-23): mais gêneros
+
+De 58 para 87 gêneros, nos mesmos 8 grupos. A ideia foi preencher prateleiras
+que faltavam (romance LGBTQIA+, mitologia e releituras, dark academia, cordel,
+tirinhas, literatura indígena, jornalismo), não só aumentar a lista. Os 58
+nomes anteriores continuam iguais, porque já estão gravados. Nove dos dez
+perfis do quiz ganharam um gênero novo, e o resultado passa a sugerir até 7.
+
+## Quinta rodada (2026-12-24): quiz melhor
+
+O Leo pediu "melhora o quiz", sem detalhar. Medi o quiz antes de mexer:
+
+- "Explora-mundos" saía em 29,7% das 4.096 combinações de respostas e
+  "Curiosidade em pessoa" em 4,0%: os perfis não tinham a mesma quantidade de
+  respostas a favor.
+- 32% dos resultados eram empate, decidido pela ordem dos perfis na lista.
+
+O que mudou:
+
+1. **Dez perguntas em vez de seis.** Cada perfil vale 2 pontos em quatro
+   respostas e 1 ponto em outras quatro. Nas 1.048.576 combinações possíveis,
+   cada perfil sai entre 8,7% e 11,2% das vezes.
+2. **Empate decidido pelas respostas:** ganha quem foi escolhido de frente mais
+   vezes; se continuar, quem pontuou por último.
+3. **Segundo colocado no resultado** ("com um pé em"), que explica os dois
+   gêneros a mais.
+4. **Quatro livros no resultado**, em português e sem depender da busca: três do
+   perfil e um do segundo colocado, com botão "Quero". Livro que já está na
+   lista aparece como "Na lista".
+5. Os botões pequenos ao lado de um livro passaram de 26 para 44 px de altura.
+
+### Correção feita junto: toque perdido
+
+O componente do navegador avisava o servidor do token guardado na primeira
+execução depois de entrar, isto é, junto com o primeiro toque da pessoa, e o
+toque se perdia: 2 de 20 vezes. Agora ele avisa uma vez por mudança (página
+aberta com sessão guardada, entrar, sair) e nunca depois: 0 de 40. Com isso o
+primeiro toque depois de um reinício do servidor também vale (6 de 6).
+Descoberta no caminho: quando o servidor reinicia, a página só reconecta; ela
+não roda de novo até o primeiro toque.

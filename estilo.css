@@ -262,6 +262,12 @@ h3 {
   color: var(--texto-fraco);
 }
 
+/* Os botões pequenos ao lado de um livro (Quero, Adicionar, Tirar) ganham altura de dedo. */
+:is([class*="st-key-qlivro_"], [class*="st-key-qadd_"], [class*="st-key-add_"], [class*="st-key-rem_"]) button {
+  min-height: 2.6rem;
+  padding-inline: 0.95rem;
+}
+
 /* --- o cartão de quem você tirou, e o do resultado do quiz ------------------ */
 
 .ficha {
